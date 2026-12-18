@@ -142,7 +142,7 @@ func start():
 func arrive(k,slot):
 	var spawn=path.sample_baked(0)
 	effects.append({"k":5,"a":spawn,"ttl":0.60,"heavy":k==2})
-	sound.emit([14,28,27,28][k],48,0.0)
+	sound.emit([14,28,27,Placement.MONK_BELL][k],48,0.0)
 	units.append({"born":elapsed,"k":k,"p":spawn,"dir":Vector2.RIGHT,"s":0.0,"hp":health_for(wave)[k],"max_hp":health_for(wave)[k],
 		"member":slot,"sprite_w":[11,12,23,11][k],"sprite_h":[22,25,39,26][k],"flash":0.0,"hit":0,"cloud":0.0,"slow":[0.0,0.0],"immune":k in [1,2],"guard":false})
 

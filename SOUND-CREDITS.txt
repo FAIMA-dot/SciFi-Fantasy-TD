@@ -44,3 +44,6 @@ CC0 1.0 Universal
 https://creativecommons.org/publicdomain/zero/1.0/
 
 0.6.4 • resist.wav — original synthesized two-note shield sound for First Rift.
+
+Звуки монаха
+Колокол при выходе из портала и гул ауры синтезированы для игры (source_art/monk_sounds.py).

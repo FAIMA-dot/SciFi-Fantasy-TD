@@ -110,10 +110,15 @@ func controls():
 	g.action("aim")
 	assert(g.aiming)
 	g._process(0.05)
+	var heard=[]
+	g.b.sound.connect(func(k,_x,_d):heard.append(k))
 	var monk=put(g.b,C.MONK,Vector2(250,180),50.0)
+	# The bell rings when a monk leaves the portal; the aura hums while he walks.
+	assert(heard==[C.Placement.MONK_BELL])
 	g.click(monk.draw_at-Vector2(0,monk.sprite_h*0.5))
 	assert(is_same(turret.get("focus"),monk) and not g.aiming and g.selected==turret)
 	g._process(0.05)
+	assert(g.mixer.hum_goal==1.0)
 	# A click on empty ground ends aiming without changing the order.
 	g.action("aim")
 	g.click(Vector2(600,60))
@@ -128,6 +133,9 @@ func controls():
 	# A new priority mode replaces the order.
 	g.action("mode")
 	assert(not turret.has("focus"))
+	g.b.units.clear()
+	g._process(0.05)
+	assert(g.mixer.hum_goal==0.0)
 	g.selected=tesla
 	assert(not g.can_aim())
 	g.action("aim")

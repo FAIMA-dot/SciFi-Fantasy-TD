@@ -202,6 +202,8 @@ func _process(delta):
 			if before!=b.phase and b.phase!="fight":
 				clear_selection()
 	mixer.fight_music(not menu and not paused and not tactical and b.phase=="fight")
+	var monks=[] if menu or paused or not city else b.units.filter(func(u):return u.k==City.MONK)
+	mixer.monk_aura(not monks.is_empty(),monks.reduce(func(s,u):return s+u.p.x,0.0)/maxi(1,monks.size()))
 	render()
 	screen.update(frame)
 	queue_redraw()

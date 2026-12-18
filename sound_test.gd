@@ -13,13 +13,17 @@ func run():
 		assert(layer.stream.loop_begin==0)
 		assert(layer.stream.loop_end==roundi(layer.stream.get_length()*layer.stream.mix_rate))
 	assert(mix.MUSIC_MENU.mix_rate==32000 and mix.MUSIC_MENU.loop_end==1228800)
+	# The monk's aura drone loops without a seam.
+	var drone=mix.MONK_HUM
+	assert(drone.loop_mode==AudioStreamWAV.LOOP_FORWARD and drone.loop_begin==0)
+	assert(drone.loop_end==roundi(drone.get_length()*drone.mix_rate) and drone.loop_end==192000)
 	mix.scene_audio(false)
 	assert(mix.layers[0].playing)
 	mix.scene_audio(true)
 	assert(not mix.layers[1].playing and mix.layers[2].playing)
 	mix.fight_music(true)
 	assert(mix.layers[1].playing and mix.layers[2].playing)
-	var count=mix.Placement.resist()+1
+	var count=mix.Placement.MONK_BELL+1
 	assert(mix.banks.size()==count)
 	assert(mix.layers[1].stream==mix.MUSIC_FIELD)
 	mix.scene_audio(true,true)
@@ -58,7 +62,22 @@ func run():
 		a.player.stop()
 	await create_timer(0.55).timeout
 	assert(mix.active.is_empty())
+	# The bell is a single short cue among the unit sounds.
+	assert(mix.banks[mix.Placement.MONK_BELL].size()==1 and mix.groups[mix.Placement.MONK_BELL]==3)
+	# The drone fades in with the monks, follows them and fades out after them.
+	assert(not mix.hum.playing)
+	mix.monk_aura(true,100.0)
+	mix._process(0.3)
+	assert(mix.hum.playing and mix.hum_level>0.4 and mix.hum_level<0.5)
+	assert(mix.hum.position.x<640)
+	mix._process(1.0)
+	assert(mix.hum_level==1.0)
+	mix.monk_aura(false)
+	mix._process(0.3)
+	assert(mix.hum.playing and mix.hum_level<1.0)
+	mix._process(1.0)
+	assert(not mix.hum.playing and mix.hum_level==0.0)
 	mix.shutdown()
 	await create_timer(0.15).timeout
-	print("PASS four native loops, all ",count," sound banks, concurrency cap, delayed links and release")
+	print("PASS four native loops, the monk drone, all ",count," sound banks, concurrency cap, delayed links and release")
 	quit()

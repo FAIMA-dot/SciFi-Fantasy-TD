@@ -9,6 +9,13 @@ const PREFS="user://first_rift03.cfg"
 const MUSIC_MENU=preload("res://sounds/menu.wav")
 const MUSIC_FIELD=preload("res://sounds/field.wav")
 const MUSIC_CITY=preload("res://sounds/neon.wav")
+# A quiet drone while a monk's aura is on the road. It pans to the monks and
+# fades in and out with them.
+const MONK_HUM=preload("res://sounds/monk_hum.wav")
+const HUM_GAIN=0.12
+var hum=null
+var hum_level=0.0
+var hum_goal=0.0
 var banks=[]
 var previous={}
 var active=[]
@@ -42,6 +49,15 @@ func _ready():
 	groups.append(4)
 	gains.append(0.29)
 	limits.append(1)
+	assert(banks.size()==Placement.MONK_BELL)
+	banks.append([preload("res://sounds/monk_bell.wav")])
+	groups.append(3)
+	gains.append(0.30)
+	limits.append(2)
+	hum=AudioStreamPlayer2D.new()
+	hum.stream=MONK_HUM
+	hum.max_distance=6000
+	add_child(hum)
 	for track in [MUSIC_MENU,MUSIC_FIELD,banks[13][0]]:
 		var player=AudioStreamPlayer.new()
 		player.stream=track
@@ -74,6 +90,14 @@ func fight_music(enabled):
 	else:
 		track.stream_paused=true
 
+# Called every frame: are monks on the road, and where on average.
+func monk_aura(present,x=320.0):
+	hum_goal=1.0 if present else 0.0
+	if hum!=null:hum.position=Vector2(640+(x-320)*1.3,360)
+
+func hum_volume():
+	return HUM_GAIN*level[0]*level[3]/100.0*hum_level
+
 func volume(k):
 	return gains[k]*level[0]*level[groups[k]]/100.0
 
@@ -95,11 +119,12 @@ func refresh():
 	layers[0].volume_db=gain_db(0.76*music*cos(PI*fade/2.0))
 	layers[1].volume_db=gain_db(0.34*music)
 	layers[2].volume_db=gain_db(volume(13)*fade)
+	if hum!=null:hum.volume_db=gain_db(hum_volume())
 
 func shutdown():
 	driver_enabled=false
 	waiting.clear()
-	for player in layers:
+	for player in layers+[hum]:
 		player.stop()
 		player.stream=null
 	for a in active:
@@ -120,6 +145,11 @@ func _process(delta):
 			else:
 				layers[1].stop()
 				layers[2].stop()
+	if hum_level!=hum_goal:
+		hum_level=move_toward(hum_level,hum_goal,delta*1.5)
+		hum.volume_db=gain_db(hum_volume())
+		if hum_level>0 and not hum.playing:hum.play()
+		if hum_level==0:hum.stop()
 	for a in waiting.duplicate():
 		a.remaining-=delta
 		if a.remaining<=0:
