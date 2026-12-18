@@ -37,8 +37,8 @@ func wave_plan():
 func health_for(_index):
 	return HEALTH
 
-func _init(lesson=true):
-	super(lesson)
+func _init(lesson=true,route=CLEARING,blocked_cells=ROCKS):
+	super(lesson,route,blocked_cells)
 	spans=[Vector2i.ONE,Vector2i.ONE,Vector2i.ONE]
 	gold=CITY_GOLD
 	reinforcement=CITY_SUPPORT
@@ -107,18 +107,24 @@ func ready_wave():
 	if wave<2:return towers.size()==[1,3][wave]
 	return towers.size()==3 and towers[0].lv==1 and (towers[1].lv==1 or towers[2].lv==1)
 
-func start():
-	if not ready_wave():return
-	if not tutorial and wave>0:gold+=ceili(remaining)
-	phase="fight"
-	spawn_time=STEP
-	pending.clear()
+# Arrival time, kind and squad slot for every unit of the current wave.
+# Campaign chapters override this with their own pacing.
+func wave_schedule():
 	var schedule=[]
 	for i in roster[wave][0]:
 		schedule.append([floori(i/3.0)*4.8+0.46*(i%3),0,i%3])
 	for i in roster[wave][1]:
 		schedule.append([2.8+4.8*i,1,0])
 	if roster[wave][2]:schedule.append([1.8,2,0])
+	return schedule
+
+func start():
+	if not ready_wave():return
+	if not tutorial and wave>0:gold+=ceili(remaining)
+	phase="fight"
+	spawn_time=STEP
+	pending.clear()
+	var schedule=wave_schedule()
 	schedule.sort()
 	for i in schedule.size():
 		var delay=schedule[i+1][0]-schedule[i][0] if i+1<schedule.size() else 0.0
@@ -129,7 +135,7 @@ func arrive(k,slot):
 	var spawn=path.sample_baked(0)
 	effects.append({"k":5,"a":spawn,"ttl":0.60,"heavy":k==2})
 	sound.emit([14,28,27][k],48,0.0)
-	units.append({"born":elapsed,"k":k,"p":spawn,"dir":Vector2.RIGHT,"s":0.0,"hp":HEALTH[k],"max_hp":HEALTH[k],
+	units.append({"born":elapsed,"k":k,"p":spawn,"dir":Vector2.RIGHT,"s":0.0,"hp":health_for(wave)[k],"max_hp":health_for(wave)[k],
 		"member":slot,"sprite_w":[11,12,23][k],"sprite_h":[22,25,39][k],"flash":0.0,"hit":0,"cloud":0.0,"slow":[0.0,0.0],"immune":k!=0})
 
 func hit(u,amount,weapon,row=null):
@@ -290,7 +296,7 @@ func tick(dt):
 		return
 	if units.size()>1:
 		pass_scouts()
-		if wave==2:pass_siege()
+		pass_siege()
 	projectiles(dt)
 	for t in towers:
 		t.cd-=dt
@@ -306,7 +312,7 @@ func tick(dt):
 			var idle=clampf(elapsed-t.last_shot-IDLE_DELAY,0.0,dt)
 			t.shots=maxf(0.0,t.shots-idle*BURST[t.lv]*PASSIVE_RATE)
 	if not pending and not units and not grenades:
-		phase="won" if wave==2 else "prep"
+		phase="won" if wave==roster.size()-1 else "prep"
 		if phase=="prep":
 			if wave==0:gold+=reinforcement
 			wave+=1

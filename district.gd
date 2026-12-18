@@ -123,44 +123,19 @@ func street():
 		neon.append(v)
 
 func make_district():
-	lamps.clear()
-	neon.clear()
-	circuit.clear()
-	road_lights.clear()
+	lamps=[]
+	neon=[]
+	circuit=[]
+	road_lights=[]
 	rng.seed=71281
-	for y in range(24,280):
-		box(0,y,640,1,Color("47417a").lerp(Color("ff9e83"),clampf((y-24)/72.0,0,1)))
-	for k in 3:
-		var x=-1
-		while x<640:
-			var w=rng.randi_range(10,18)+k*5
-			var y=rng.randi_range(34+k*19,71+k*20)
-			tower_block(x,y,w,280-y,k)
-			x+=w+rng.randi_range(1,5)
+	skyline()
 	for site in [[9,53,21],[35,81,17],[55,42,20],[572,62,22],[607,46,24],[20,185,32],[585,184,28],[617,209,25]]:
 		tower_block(site[0],site[1],site[2],280-site[1],3)
 	for x in range(-5,640,24):
 		tower_block(x,rng.randi_range(226,262),22,rng.randi_range(58,78),3)
 	var tops=[152,120,120,56,56,56,56,56,56,56,88,56,56,56,56,56,56,88,120,152]
 	var base=[184,216,216,248,248,248,216,248,248,248,248,248,248,248,216,248,248,248,216,184]
-	for i in 20:
-		var x=i*32
-		var y=tops[i]
-		var z=base[i]
-		box(x,y-4,32,z-y+16,NAVY)
-		box(x,y-3,32,2,IRON)
-		box(x+5,y-3,21,1,AQUA)
-		box(x,z+2,30,7,DEEP)
-		box(x+3,z+2,25,1,IRON)
-		if i%3==0:
-			for j in 5:box(x+4+j*5,z+4,3,2,SUN)
-		else:
-			box(x+4,z+5,24,1,ARC)
-			circuit.append(Vector2(x+4,z+5))
-		for row in range(y,z,32):deck_tile(x,row)
-		if i>0:
-			var r=minf(tops[i-1],y)
-			box(x-1,r,2,absf(tops[i-1]-y),NAVY)
+	decks(tops,base,[])
 	# Utility substations occupy the original blocked map cells.
 	for xy in [Vector2(9,0),Vector2(13,0),Vector2(17,3),Vector2(17,5),Vector2(2,2),Vector2(10,1),Vector2(14,6),Vector2(6,6)]:
 		var v=Battle.center(xy)
@@ -179,6 +154,176 @@ func make_district():
 	street()
 	district=frame.duplicate()
 
+# Sunset sky and three layers of distant towers, shared by every city map.
+func skyline():
+	for y in range(24,280):
+		box(0,y,640,1,Color("47417a").lerp(Color("ff9e83"),clampf((y-24)/72.0,0,1)))
+	for k in 3:
+		var x=-1
+		while x<640:
+			var w=rng.randi_range(10,18)+k*5
+			var y=rng.randi_range(34+k*19,71+k*20)
+			tower_block(x,y,w,280-y,k)
+			x+=w+rng.randi_range(1,5)
+
+# Elevated city decks, one column of tiles per map column. Skipped columns stay open.
+func decks(tops,base,skip):
+	for i in 20:
+		var x=i*32
+		var y=tops[i]
+		var z=base[i]
+		if i in skip:continue
+		box(x,y-4,32,z-y+16,NAVY)
+		box(x,y-3,32,2,IRON)
+		box(x+5,y-3,21,1,AQUA)
+		box(x,z+2,30,7,DEEP)
+		box(x+3,z+2,25,1,IRON)
+		if i%3==0:
+			for j in 5:box(x+4+j*5,z+4,3,2,SUN)
+		else:
+			box(x+4,z+5,24,1,ARC)
+			circuit.append(Vector2(x+4,z+5))
+		for row in range(y,z,32):deck_tile(x,row)
+		if i>0 and i-1 not in skip:
+			var r=minf(tops[i-1],y)
+			box(x-1,r,2,absf(tops[i-1]-y),NAVY)
+
+# ---------- Sci-Fi chapter 1: Neon Viaduct ----------
+var city_maps={}
+var viaduct_thumb
+var signals=[]
+const TRAIN_PERIOD=15.0
+
+# The cutting spans two columns. Each holds one track; trains pass under the viaduct.
+func cutting_x():
+	return Viaduct.CUTTING[0]*32
+
+func bridge_band():
+	var y=Battle.center(Vector2(0,Viaduct.BRIDGE_ROW)).y
+	return Vector2(y-20,y+20)
+
+func make_viaduct():
+	lamps=[]
+	neon=[]
+	circuit=[]
+	road_lights=[]
+	signals=[]
+	rng.seed=90417
+	skyline()
+	for site in [[9,53,21],[35,81,17],[572,62,22],[607,46,24],[585,184,28],[617,209,25]]:
+		tower_block(site[0],site[1],site[2],280-site[1],3)
+	for x in range(-5,640,24):
+		tower_block(x,rng.randi_range(226,262),22,rng.randi_range(58,78),3)
+	var tops=[152,120,56,56,56,56,56,56,56,56,56,56,56,0,0,56,56,56,120,152]
+	var base=[184,216,248,248,248,248,248,248,248,248,248,248,248,0,0,248,248,248,216,184]
+	decks(tops,base,Viaduct.CUTTING)
+	cutting()
+	for key in Viaduct.CRATES:container(Battle.center(key))
+	for pt in [[17,110],[124,259],[285,258],[572,226],[623,103]]:pylon(pt[0],pt[1])
+	for wire in [[17,110,80,78,9],[2,239,124,259,13],[124,259,285,258,12],[572,226,647,209,15]]:
+		cable(Vector2(wire[0],wire[1]),Vector2(wire[2],wire[3]),wire[4])
+	street()
+	viaduct_span()
+	district=frame.duplicate()
+
+func cutting():
+	var x0=cutting_x()
+	box(x0-2,24,68,256,NAVY)
+	box(x0,24,64,256,Color("0b1226"))
+	for j in 220:
+		box(x0+rng.randi_range(2,60),rng.randi_range(26,277),rng.randi_range(1,3),1,[Color("1a2440"),Color("232f52"),Color("141c33")][rng.randi_range(0,2)])
+	for lane in [x0+16,x0+48]:
+		for y in range(26,280,6):box(lane-9,y,18,2,Color("3a2e2c"))
+		for side in [-6,5]:
+			box(lane+side,24,2,256,Color("5d7290"))
+			box(lane+side,24,1,256,Color("a9bfd6"))
+	# Concrete lips with hazard marks. Signals blink along both edges.
+	for x in [x0-2,x0+62]:
+		box(x,24,4,256,IRON)
+		for y in range(28,278,10):box(x,y,4,4,SUN if (y/10)%2 else NAVY)
+	for y in [44,196,252]:
+		for x in [x0+2,x0+58]:
+			box(x,y-6,4,10,NAVY)
+			box(x+1,y-5,2,2,CORAL)
+			signals.append(Vector2(x+2,y-4))
+
+func container(p):
+	var tint=[CORAL,ARC,SUN,VIOLET][rng.randi_range(0,3)]
+	box(p.x-14,p.y-9,29,21,NAVY)
+	box(p.x-13,p.y-10,26,19,tint.darkened(0.25))
+	box(p.x-13,p.y-10,26,2,tint.lightened(0.35))
+	for i in range(-10,12,4):box(p.x+i,p.y-7,1,15,tint.darkened(0.5))
+	box(p.x-13,p.y+7,26,2,tint.darkened(0.55))
+
+func viaduct_span():
+	var x0=cutting_x()
+	var band=bridge_band()
+	var mid=(band.x+band.y)/2
+	# Deck shadow on the cutting floor, girders and a neon railing on both sides.
+	box(x0,band.y,64,6,Color("05070f"))
+	for y in [band.x,band.y-4]:
+		box(x0-4,y,72,4,NAVY)
+		box(x0-4,y+1,72,2,SILVER)
+	for i in 8:
+		var x=x0-2+i*9
+		for y in [band.x-3,band.y+1]:
+			box(x,y,2,3,NAVY)
+			box(x,y,2,1,AQUA)
+			neon.append(Vector2(x,y))
+	box(x0+30,band.y+2,4,8,IRON)
+	lamps.append(Vector2(x0+32,mid))
+
+func city_map():
+	var key="viaduct" if b.campaign else "district"
+	if not city_maps.has(key):
+		if b.campaign:make_viaduct()
+		else:make_district()
+		city_maps[key]={"image":district,"lamps":lamps,"neon":neon,"circuit":circuit,"lights":road_lights,"signals":signals}
+	var m=city_maps[key]
+	district=m.image
+	lamps=m.lamps
+	neon=m.neon
+	circuit=m.circuit
+	road_lights=m.lights
+	signals=m.signals
+
+# Briefing preview: the map with its portal and reactor, at the panel's scale.
+func viaduct_thumbnail():
+	if viaduct_thumb:return
+	city_map()
+	var old=frame
+	frame=district.duplicate()
+	forest_gate()
+	core()
+	viaduct_thumb=frame.get_region(Rect2i(0,48,1280,512))
+	frame=old
+	viaduct_thumb.resize(800,320,Image.INTERPOLATE_NEAREST)
+
+# A maglev passes under the viaduct now and then. It only livens the map.
+func maglev():
+	var x0=cutting_x()
+	var band=bridge_band()
+	for lane in 2:
+		var t=fposmod(clock+lane*TRAIN_PERIOD/2,TRAIN_PERIOD)
+		var head=-90+t*240.0 if lane==0 else 370-t*240.0
+		if head<-100 or head>380:continue
+		var x=x0+[16,48][lane]
+		for car in 3:
+			var y=head-car*30 if lane==0 else head+car*30
+			train_box(x-7,y-13,14,26,NAVY,band)
+			train_box(x-6,y-12,12,24,AQUA if car==0 else Color("2e4d7a"),band)
+			train_box(x-4,y-9,8,18,DEEP,band)
+			for w in 3:train_box(x-3,y-7+w*6,6,2,SUN,band)
+	for p in signals:
+		if sin(clock*3+p.y)>0:box(p.x-1,p.y-1,2,2,CORAL)
+
+# Draw only the parts of a rectangle that are outside the viaduct deck and the field.
+func train_box(x,y,w,h,col,band):
+	var top=maxf(y,24)
+	var bottom=minf(y+h,280)
+	for part in [[top,minf(bottom,band.x)],[maxf(top,band.y),bottom]]:
+		if part[1]>part[0]:box(x,part[0],w,part[1]-part[0],col)
+
 func ring(c,r,col,n=1,scale_y=1.0):
 	var old=c+Vector2(r,0)
 	for j in range(1,41):
@@ -188,7 +333,7 @@ func ring(c,r,col,n=1,scale_y=1.0):
 		old=pt
 
 func city_field():
-	if district==null:make_district()
+	city_map()
 	frame.blit_rect(district,Rect2i(0,48,1280,512),Vector2i(0,48))
 	for p in lamps:
 		if p.y>24 and (p.x<70 or p.x>572 or p.y<49 or p.y>258) and sin(clock*4+p.x)>0.3:
@@ -200,6 +345,7 @@ func city_field():
 		var p=road_lights[j][0]
 		var d=road_lights[j][1]
 		for k in [-1,1]:segment(p-d*2+d.orthogonal()*k*4,p+d*2,WHITE,2)
+	if b.campaign:maglev()
 	forest_gate()
 	core()
 

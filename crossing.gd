@@ -1,6 +1,7 @@
 extends "res://battle.gd"
 # Chapter 1. The ford is the only build-free span between the two ridges.
 const TITLE="ЛУННАЯ ПЕРЕПРАВА"
+const KEY="moon_bridge"
 const ROUTE=[
 	Vector2(1,4),Vector2(3,4),Vector2(3,6),Vector2(6,6),Vector2(6,1),
 	Vector2(8,1),Vector2(8,3),Vector2(12,3),Vector2(12,6),Vector2(14,6),

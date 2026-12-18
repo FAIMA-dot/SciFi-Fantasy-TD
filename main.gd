@@ -11,18 +11,45 @@ var hover_anchor=null
 var portal_notice=-1
 const STARS_PATH="user://campaign.cfg"
 
+# Best rating per chapter. Sections are factions, keys are chapter ids.
 func load_stars():
 	var cfg=ConfigFile.new()
-	if cfg.load(STARS_PATH)==OK:
-		best_stars=clampi(int(cfg.get_value("fantasy","moon_bridge",0)),0,3)
+	if cfg.load(STARS_PATH)!=OK:return
+	for sci in [false,true]:
+		for chapter in CHAPTERS[sci]:
+			stars[chapter.KEY]=clampi(int(cfg.get_value(story_section(sci),chapter.KEY,0)),0,3)
 
 func save_stars():
-	if b.rating()<=best_stars:return
-	best_stars=b.rating()
+	if b.rating()<=stars.get(b.KEY,0):return
+	stars[b.KEY]=b.rating()
 	var cfg=ConfigFile.new()
 	if FileAccess.file_exists(STARS_PATH):cfg.load(STARS_PATH)
-	cfg.set_value("fantasy","moon_bridge",best_stars)
+	cfg.set_value(story_section(city),b.KEY,stars[b.KEY])
 	if cfg.save(STARS_PATH)!=OK:push_warning("Could not save campaign stars")
+
+func story_section(sci):
+	return "scifi" if sci else "fantasy"
+
+func open_chapters(sci):
+	buttons.clear()
+	choosing=false
+	briefing=false
+	chapters_open=true
+	story_sci=sci
+	chapter_focus=0
+
+func open_briefing(index):
+	buttons.clear()
+	chapters_open=false
+	briefing=true
+	brief_focus=1
+	chapter_focus=index
+	if story_sci:
+		var keep=b
+		b=Viaduct.new()
+		viaduct_thumbnail()
+		b=keep
+	else:river.build(self,Crossing.new())
 
 
 # Until 0.7.0 the save folder name carried the version, e.g. "Sci-Fi vs. Fantasy TD 0.7.0".
@@ -74,21 +101,19 @@ func _notification(what):
 func enter_mode(id):
 	buttons.clear()
 	match id:
-		"lesson","free":
+		"lesson","free","campaign":
 			pick_lesson=id=="lesson"
+			pick_story=id=="campaign"
 			choosing=true
 			faction_focus=0
 			faction_mouse=get_local_mouse_position()/2.0
-		"campaign":
-			briefing=true
-			brief_focus=1
-			choosing=false
-			river.build(self,Crossing.new())
 		"options": action("mute")
 		"exit": notification(NOTIFICATION_WM_CLOSE_REQUEST)
 		"home":
 			briefing=false
 			choosing=false
+			chapters_open=false
+			pick_story=false
 			clear_selection()
 			settings_open=false
 			paused=false
@@ -111,8 +136,9 @@ func reset(lesson,sci=false,story=false):
 	mixer.waiting.clear()
 	mixer.scene_audio(true,city)
 	settings_open=false
-	b=Crossing.new() if story else (City.new(lesson) if city else Battle.new(lesson))
-	if story:river.build(self,b)
+	if story:b=Viaduct.new() if city else Crossing.new()
+	else:b=City.new(lesson) if city else Battle.new(lesson)
+	if story and not city:river.build(self,b)
 	b.sound.connect(play)
 	gate_opening=0.0
 	b.wave_started.connect(begin_charge)
@@ -226,6 +252,14 @@ func _input(e):
 				KEY_ENTER,KEY_KP_ENTER,KEY_SPACE:action("crossing" if brief_focus else "return")
 				KEY_ESCAPE:action("return")
 			return
+		if menu and chapters_open and e.keycode!=KEY_F11:
+			var rows=CHAPTERS[story_sci].size()+1
+			match e.keycode:
+				KEY_UP,KEY_W:chapter_hover(posmod(chapter_focus-1,rows))
+				KEY_DOWN,KEY_S:chapter_hover(posmod(chapter_focus+1,rows))
+				KEY_ENTER,KEY_KP_ENTER,KEY_SPACE:action("return" if chapter_focus==rows-1 else "chapter%d"%chapter_focus)
+				KEY_ESCAPE:action("return")
+			return
 		if menu and choosing and e.keycode!=KEY_F11:
 			match e.keycode:
 				KEY_LEFT,KEY_A: pick_focus(0)
@@ -260,7 +294,7 @@ func _input(e):
 	if e is InputEventMouseButton and e.pressed:
 		if e.button_index==MOUSE_BUTTON_RIGHT:
 			if settings_open: action("back")
-			elif choosing or briefing:action("return")
+			elif choosing or briefing or chapters_open:action("return")
 			elif not menu: clear_selection()
 		elif e.button_index==MOUSE_BUTTON_LEFT:
 			click(e.position/2.0)
@@ -308,14 +342,27 @@ func action(id):
 			play(21)
 			buttons.clear()
 			briefing=false
-			if id=="crossing":reset(false,false,true)
+			if id=="crossing":reset(false,story_sci,true)
+			else:open_chapters(story_sci)
+		return
+	if menu and chapters_open:
+		if id=="return":
+			play(21)
+			buttons.clear()
+			chapters_open=false
+			enter_mode("campaign")
+		elif id.begins_with("chapter") and int(id.substr(7)) in range(CHAPTERS[story_sci].size()):
+			play(21)
+			open_briefing(int(id.substr(7)))
 		return
 	if menu and choosing:
 		if id in PICK:
 			play(21)
 			buttons.clear()
 			choosing=false
-			if id!="return":reset(pick_lesson,id=="sci")
+			if id=="return":pick_story=false
+			elif pick_story:open_chapters(id=="sci")
+			else:reset(pick_lesson,id=="sci")
 		return
 	if menu and not settings_open and id in front.KEYS:
 		front.choose(self,front.KEYS.find(id))
@@ -348,8 +395,9 @@ func action(id):
 		reset(b.tutorial,city,b.campaign)
 		return
 	if id=="chapter":
+		var sci=city
 		enter_mode("home")
-		enter_mode("campaign")
+		open_chapters(sci)
 		return
 	if id=="switch":
 		if b.tutorial:

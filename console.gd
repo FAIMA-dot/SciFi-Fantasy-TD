@@ -1,7 +1,10 @@
 extends "res://spectacle.gd"
 var scouting=-1
 var briefing=false
-var best_stars=0
+# Chapters of each campaign in play order: false is Fantasy, true is Sci-Fi.
+const CHAPTERS={false:[Crossing],true:[Viaduct]}
+var stars={}
+var chapter_mouse=Vector2(-99,-99)
 var brief_focus=1
 var result_page=0
 var card_art=[]
@@ -261,7 +264,7 @@ func results():
 	var tint=GOLD if won else CORAL
 	modal(72,19,496,322,tint)
 	var title=("ГОРОД СПАСЁН" if city else "ДРЕВО СПАСЕНО") if won else ("РЕАКТОР РАЗРУШЕН" if city else "ДРЕВО ПАЛО")
-	if b.campaign:title=Crossing.TITLE+"  /  "+("ПОБЕДА" if won else "ДРЕВО ПАЛО")
+	if b.campaign:title=b.TITLE+"  /  "+("ПОБЕДА" if won else ("РЕАКТОР РАЗРУШЕН" if city else "ДРЕВО ПАЛО"))
 	text(320,31,title,tint,true)
 	var n=b.rating()
 	for i in 3:
@@ -328,32 +331,80 @@ func results():
 		button(236,294,168,31,"СВОБОДНАЯ ИГРА" if b.tutorial else "ПРОЙТИ ОБУЧЕНИЕ","switch",true,won)
 	button(411,294,141,31,"ГЛАВНОЕ МЕНЮ","home")
 
+func chapter_hover(i):
+	if chapter_focus!=i:
+		chapter_focus=i
+		play(20)
+
+# The faction's chapter list. One row per chapter, then the way back.
+func chapter_list():
+	var list=CHAPTERS[story_sci]
+	var tint=AQUA if story_sci else MINT
+	var height=96+38*list.size()
+	var top=180-height/2
+	var mouse=get_local_mouse_position()/2.0
+	var rows=[]
+	for i in list.size():rows.append(Rect2(176,top+42+38*i,288,32))
+	if mouse!=chapter_mouse:
+		chapter_mouse=mouse
+		for i in rows.size():
+			if rows[i].has_point(mouse):chapter_hover(i)
+	modal(160,top,320,height,tint)
+	text(320,top+14,("САЙ-ФАЙ" if story_sci else "ФЭНТЕЗИ")+"   /   КАМПАНИЯ",tint,true)
+	for i in list.size():
+		var r=rows[i]
+		var lit=chapter_focus==i
+		tile(r.position.x,r.position.y,r.size.x,r.size.y,Color("1d3a52") if lit else PLATE,tint if lit else EDGE)
+		buttons.append([r,"chapter%d"%i])
+		text(r.position.x+12,r.position.y+6,"ГЛАВА %d"%(i+1),tint)
+		text(r.position.x+12,r.position.y+19,list[i].TITLE,WHITE if lit else SILVER)
+		for j in 3:medal(int(r.position.x)+218+22*j,int(r.position.y)+17,j<stars.get(list[i].KEY,0))
+	button(261,top+height-36,118,26,"НАЗАД","return",true,chapter_focus==list.size())
+
 func chapter_panel():
-	modal(100,10,440,340,MINT)
-	text(120,24,"ФЭНТЕЗИ   /   ГЛАВА 1",MINT)
-	text(120,40,Crossing.TITLE,GOLD)
+	var chapter=CHAPTERS[story_sci][chapter_focus]
+	var tint=AQUA if story_sci else MINT
+	var best=stars.get(chapter.KEY,0)
+	modal(100,10,440,340,tint)
+	text(120,24,("САЙ-ФАЙ" if story_sci else "ФЭНТЕЗИ")+"   /   ГЛАВА %d"%(chapter_focus+1),tint)
+	text(120,40,chapter.TITLE,GOLD)
 	text(393,31,"РЕКОРД",DIM)
-	for i in 3:medal(450+28*i,34,i<best_stars)
+	for i in 3:medal(450+28*i,34,i<best)
 	trim(118,55,404,164,EDGE)
-	frame.blit_rect(river.thumbnail,Rect2i(0,0,800,320),Vector2i(240,114))
+	frame.blit_rect(viaduct_thumb if story_sci else river.thumbnail,Rect2i(0,0,800,320),Vector2i(240,114))
 	var marker=Vector2(495,141)
 	var radius=roundi(10+sin(front.clock*2.2)*2)
 	ring(marker,radius,GOLD)
 	glint(marker,WHITE,3)
-	stamp(art[0],Vector2(151,261))
-	text(192,228,"ЭЙРА   /   5 ВОЛН",GOLD)
-	text(192,244,"МАШИНЫ НАШЛИ СТАРЫЙ МОСТ. МЫ ВЫВОДИМ ЖИТЕЛЕЙ")
-	text(192,256,"ИЗ РОЩИ, А ТЫ ПРИКРОЙ ПЕРЕПРАВУ.")
-	text(192,273,"ЗАЩИТИ ДРЕВО ОТ ПЯТИ ВОЛН ПРОТИВНИКА.",MINT)
+	if story_sci:
+		stamp(vega_image,Vector2(151,264))
+		text(192,228,"КАПИТАН ВЕГА   /   5 ВОЛН",GOLD)
+		text(192,244,"ЛУЧНИЦЫ ВЫШЛИ К ГРУЗОВЫМ ПУТЯМ. К РЕАКТОРУ")
+		text(192,256,"ВЕДЁТ ЛИШЬ ОДИН ВИАДУК. УДЕРЖИ ЕГО.")
+		text(192,273,"ЗАЩИТИ РЕАКТОР ОТ ПЯТИ ВОЛН ПРОТИВНИКА.",AQUA)
+	else:
+		stamp(art[0],Vector2(151,261))
+		text(192,228,"ЭЙРА   /   5 ВОЛН",GOLD)
+		text(192,244,"МАШИНЫ НАШЛИ СТАРЫЙ МОСТ. МЫ ВЫВОДИМ ЖИТЕЛЕЙ")
+		text(192,256,"ИЗ РОЩИ, А ТЫ ПРИКРОЙ ПЕРЕПРАВУ.")
+		text(192,273,"ЗАЩИТИ ДРЕВО ОТ ПЯТИ ВОЛН ПРОТИВНИКА.",MINT)
 	button(120,302,120,31,"<  НАЗАД","return",true,brief_focus==0)
-	button(249,302,271,31,"НАЧАТЬ МИССИЮ  >" if not best_stars else "СЫГРАТЬ ЕЩЁ РАЗ  >","crossing",true,brief_focus==1)
+	button(249,302,271,31,"НАЧАТЬ МИССИЮ  >" if not best else "СЫГРАТЬ ЕЩЁ РАЗ  >","crossing",true,brief_focus==1)
 
 func campaign_tips():
-	stamp(art[0],Vector2(40,320+roundi(sin(clock*2))))
-	text(84,291,"ЭЙРА  /  "+Crossing.TITLE,GOLD)
-	var lines=Crossing.NOTES[b.wave]
-	if b.phase=="won":
-		lines=["МОСТ ВЫСТОЯЛ!","ДРЕВО СНОВА СВЕТИТСЯ.","ОБА БЕРЕГА В БЕЗОПАСНОСТИ."]
-	elif b.phase=="lost":
-		lines=["ОНИ ПРОРВАЛИСЬ К ДРЕВУ.","СМЕНИ ПОЗИЦИИ И ПОПРОБУЙ","ЕЩЁ РАЗ."]
+	var lines=b.NOTES[b.wave]
+	if city:
+		stamp(vega_image,Vector2(40,roundi(321+sin(clock*2))))
+		text(84,291,"ВЕГА  /  "+b.TITLE,AQUA)
+		if b.phase=="won":
+			lines=["ВИАДУК УДЕРЖАН!","РЕАКТОР ПОД ЗАЩИТОЙ.","ГОРОД СНОВА С ТОКОМ."]
+		elif b.phase=="lost":
+			lines=["ОНИ ПРОРВАЛИСЬ К РЕАКТОРУ.","СМЕНИ ПОЗИЦИИ И ПОПРОБУЙ","ЕЩЁ РАЗ."]
+	else:
+		stamp(art[0],Vector2(40,320+roundi(sin(clock*2))))
+		text(84,291,"ЭЙРА  /  "+b.TITLE,GOLD)
+		if b.phase=="won":
+			lines=["МОСТ ВЫСТОЯЛ!","ДРЕВО СНОВА СВЕТИТСЯ.","ОБА БЕРЕГА В БЕЗОПАСНОСТИ."]
+		elif b.phase=="lost":
+			lines=["ОНИ ПРОРВАЛИСЬ К ДРЕВУ.","СМЕНИ ПОЗИЦИИ И ПОПРОБУЙ","ЕЩЁ РАЗ."]
 	for j in 3:text(84,308+15*j,lines[j])

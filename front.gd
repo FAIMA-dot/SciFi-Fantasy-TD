@@ -73,7 +73,7 @@ func advance(g,delta):
 			pressed=-1
 			g.enter_mode(id)
 			return
-	if g.settings_open or g.choosing or g.briefing: return
+	if g.settings_open or g.choosing or g.briefing or g.chapters_open: return
 	var foot=floori(clock*2.5)
 	if step!=foot:
 		step=foot
@@ -145,6 +145,9 @@ func draw(g):
 			g.bar(p,r*2+1,1,g.WHITE)
 			g.bar(p,1,r*2+1,g.WHITE)
 	g.buttons.clear()
+	if g.chapters_open:
+		g.chapter_list()
+		return
 	if g.briefing:
 		g.chapter_panel()
 		return

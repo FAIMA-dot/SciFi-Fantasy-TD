@@ -2,6 +2,7 @@ extends "res://pixels.gd"
 const Battle=preload("res://battle.gd")
 var b
 const Crossing=preload("res://crossing.gd")
+const Viaduct=preload("res://viaduct.gd")
 var river=preload("res://river.gd").new()
 var floor_art
 var glows=[]

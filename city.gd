@@ -1,6 +1,11 @@
 extends "res://vega.gd"
 var choosing=false
 var pick_lesson=true
+# Campaign: faction choice, then the faction's chapter list, then the briefing.
+var pick_story=false
+var chapters_open=false
+var story_sci=false
+var chapter_focus=0
 var faction_focus=0
 var faction_mouse=Vector2(-99,-99)
 const PICK=["sci","fantasy","return"]
@@ -55,7 +60,7 @@ func draw_factions():
 			if CARD[i].has_point(mouse):pick_focus(i)
 	var a=front.clock
 	bevel(205,150,230,23,NAVY,5)
-	text(320,158,("ОБУЧЕНИЕ" if pick_lesson else "СВОБОДНАЯ ИГРА")+"  /  ВЫБЕРИ ФРАКЦИЮ",GOLD,true)
+	text(320,158,("КАМПАНИЯ" if pick_story else ("ОБУЧЕНИЕ" if pick_lesson else "СВОБОДНАЯ ИГРА"))+"  /  ВЫБЕРИ ФРАКЦИЮ",GOLD,true)
 	for i in 2:
 		var x=int(CARD[i].position.x)
 		var y=178
