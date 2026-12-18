@@ -13,11 +13,13 @@ func _init(m):
 func wave_plan():
 	return map.waves
 
-# Soldiers march in threes, spiders run in packs of three, mechs come apart.
+# Soldiers march in threes, spiders run in packs of three, mechs come apart,
+# exo-soldiers one by one between them.
 func wave_queue():
 	var counts=map.waves[wave]
 	var queue=[]
 	for i in counts[0]:queue.append([floori(i/3.0)*3.5+(i%3)*SOLDIER_PERIOD,0,i%3])
 	for i in counts[1]:queue.append([1.8+floori(i/3.0)*3.6+(i%3)*0.30,1,i%3])
 	for i in counts[2]:queue.append([6.0+i*9.0,2,0])
+	for i in (counts[3] if counts.size()>3 else 0):queue.append([4.5+i*4.5,EXO,0])
 	return queue

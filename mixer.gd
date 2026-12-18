@@ -57,6 +57,24 @@ func _ready():
 	groups.append(3)
 	gains.append(0.60)
 	limits.append(2)
+	# The exo-soldier: arrival and footfall on the environment slider like the
+	# other units, the frame's fall among the voices with the soldier's cry.
+	assert(banks.size()==Placement.EXO_ARRIVE)
+	banks.append([preload("res://sounds/exo_arrive.wav")])
+	groups.append(3)
+	gains.append(0.42)
+	limits.append(2)
+	banks.append([preload("res://sounds/exo_step.wav")])
+	groups.append(3)
+	gains.append(0.16)
+	limits.append(2)
+	var falls=[]
+	for j in 4:falls.append(load("res://sounds/exo_down_%d.wav"%j))
+	banks.append(falls)
+	groups.append(2)
+	gains.append(0.46)
+	limits.append(2)
+	assert(banks.size()==Placement.EXO_DOWN+1)
 	hum=AudioStreamPlayer2D.new()
 	hum.stream=MONK_HUM
 	hum.max_distance=6000

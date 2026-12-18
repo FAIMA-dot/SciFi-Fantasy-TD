@@ -29,7 +29,7 @@ func run():
 	assert(not mix.layers[1].playing and mix.layers[2].playing)
 	mix.fight_music(true)
 	assert(mix.layers[1].playing and mix.layers[2].playing)
-	var count=mix.Placement.MONK_BELL+1
+	var count=mix.Placement.EXO_DOWN+1
 	assert(mix.banks.size()==count)
 	assert(mix.layers[1].stream==mix.MUSIC_FIELD)
 	assert(mix.layers[2].stream==mix.banks[13][0])
@@ -74,6 +74,9 @@ func run():
 	assert(mix.active.is_empty())
 	# The bell is a single short cue among the unit sounds.
 	assert(mix.banks[mix.Placement.MONK_BELL].size()==1 and mix.groups[mix.Placement.MONK_BELL]==3)
+	# The exo-soldier has its own arrival, footfall and four takes of its fall.
+	assert(mix.banks[mix.Placement.EXO_ARRIVE].size()==1 and mix.banks[mix.Placement.EXO_STEP].size()==1)
+	assert(mix.banks[mix.Placement.EXO_DOWN].size()==4 and mix.groups[mix.Placement.EXO_DOWN]==2)
 	# The drone fades in with the monks, follows them and fades out after them.
 	assert(not mix.hum.playing)
 	mix.monk_aura(true,100.0)

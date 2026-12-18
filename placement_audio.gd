@@ -4,6 +4,11 @@ extends RefCounted
 const FIRST=33
 # After the placement banks and the resist cue: the monk's bell from the portal.
 const MONK_BELL=40
+# The exo-soldier of the Fantasy maps: servo arrival, heavy footfall and the
+# frame powering down when it falls.
+const EXO_ARRIVE=41
+const EXO_STEP=42
+const EXO_DOWN=43
 const FOREST=["archer","mage","golem"]
 const CITY=["turret","tesla","bunker"]
 

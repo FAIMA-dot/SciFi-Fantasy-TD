@@ -10,9 +10,12 @@ const PRICES = [90,110,100]
 const UPGRADE = [150,150,180]
 const NAMES = [["Лучница","Баллиста"],["Статуя мага","Статуя грозы"],["Голем","Голем 2"]]
 const TARGETS = ["Первый","Последний","Сильный","Ближний"]
-const HP = [50,48,1050]
-const SPEED = [38,60,26]
-const BOUNTY = [15,10,80]
+# Enemy kinds: soldier, spider, mech and the exo-soldier, a soldier in a
+# powered frame. The exo keeps the soldier's armour against stones, and its
+# servos fight a slow: it loses only half of the speed a slow would take.
+const HP = [50,48,1050,120]
+const SPEED = [38,60,26,46]
+const BOUNTY = [15,10,80,30]
 const RANGES = [[94,104],[80,90],[115,115]]
 const POWER = [[25,64],[9,12],[7,7]]
 const DELAY = [[1.25,0.87],[2.6,2.0],[3.2,3.2]]
@@ -33,7 +36,14 @@ const RAIN_HITS = 3
 const BLAST = 43
 const MECH_ARRIVAL = 12.0
 const SUPPORT = 150
-const BASE_DAMAGE = [1,1,2]
+const BASE_DAMAGE = [1,1,2,2]
+const EXO = 3
+const EXO_GRIP = 0.5
+# Arrival, footfall and death cues per kind. The exo falls with a soldier's
+# cry under the sound of its frame powering down.
+const ARRIVAL = [14,28,27,Placement.EXO_ARRIVE]
+const FOOTFALL = [10,11,12,Placement.EXO_STEP]
+const STRIDE = [14,20,13,16]
 const RESALE = 0.9
 const WAVES = [[6,0,0],[9,12,0],[12,16,1]]
 # Suggested placement anchors in map coordinates, one step per construction.
@@ -380,6 +390,8 @@ func fire(t,u):
 			imprint(u.p,1)
 			u.cloud=1.0
 			u.slow[t.lv]=1.0
+			# The exo's servos fight the slow: a blue shield shows it.
+			if u.k==EXO:blocked(u,false)
 		damage(u,POWER[t.k][t.lv],t.k,t.get("entry"))
 		if t.k==0 or hits.size()>=3+t.lv:
 			break
@@ -400,7 +412,8 @@ func damage(u,amount,kind,row=null):
 	if u.hp<=0:
 		gold+=loot[u.k]
 		kills+=1
-		sound.emit(4+u.k,u.p.x,0.06)
+		sound.emit(4 if u.k==EXO else 4+u.k,u.p.x,0.06)
+		if u.k==EXO:sound.emit(Placement.EXO_DOWN,u.p.x,0.1)
 		effects.append({"k":3,"u":u,"ttl":4.0})
 		units.erase(u)
 		var dest=u.get("draw_at",u.p)-Vector2(0,10)
@@ -410,7 +423,7 @@ func strike_area(point,amount,kind,stones=false,row=null):
 	for u in units.duplicate():
 		if u.p.distance_squared_to(point)<=BLAST*BLAST:
 			# Soldier armour dampens physical stones, never the delayed energy blast.
-			var armored=stones and u.k==0
+			var armored=stones and u.k in [0,EXO]
 			if armored:blocked(u,true)
 			damage(u,STONE_VS_INFANTRY if armored else amount,kind,row)
 
@@ -465,7 +478,8 @@ func march_position(u):
 	# Smooth the lateral shift at right-angle bends and at the portal.
 	var tangent=(line.sample_baked(minf(length,distance+16))-line.sample_baked(maxf(0,distance-16)))/32.0
 	u.draw_dir=(line.sample_baked(minf(length,distance+3))-line.sample_baked(distance)).normalized()
-	var lane=([7,3,7][slot%3] if u.k==0 else -9)
+	# Soldiers keep to one side, spiders to the other, an exo near the middle.
+	var lane=[7,3,7][slot%3] if u.k==0 else (-2 if u.k==EXO else -9)
 	u.lateral=tangent.orthogonal().normalized()
 	return line.sample_baked(distance)+tangent.orthogonal()*lane*fade
 
@@ -493,7 +507,7 @@ func pass_mech():
 func separate_mech(mech):
 	var closest=0.0
 	for u in units:
-		if u.k==0 and campaign:
+		if u.k in [0,EXO] and campaign:
 			var side_step=1.0-smoothstep(23.0,55.0,apart(mech,u))
 			u.draw_at+=u.lateral*side_step*12.0
 			continue
@@ -526,21 +540,22 @@ func tick(dt):
 		var item=pending.pop_front()
 		spawn_time+=item[1]
 		effects.append({"k":5,"a":path.sample_baked(0),"ttl":0.60,"heavy":item[0]==2})
-		sound.emit([14,28,27][item[0]],48,0.0)
+		sound.emit(ARRIVAL[item[0]],48,0.0)
 		var hp=health_for(wave)[item[0]]
 		var member=item[2] if item.size()>2 else 0
 		units.append({"r":pick_route(item[0],member),"member":member,"born":elapsed,"flash":0.0,"hit":0,"cloud":0.0,"dir":Vector2.RIGHT,"p":path.sample_baked(0),"s":0.0,"k":item[0],"hp":hp,"max_hp":hp,"slow":[0.0,0.0]})
 	for u in units.duplicate():
 		var factor=0.4 if u.slow[1]>0 else (0.6 if u.slow[0]>0 else 1.0)
+		if u.k==EXO:factor=1.0-(1.0-factor)*EXO_GRIP
 		for i in 2:
 			u.slow[i]=maxf(0,u.slow[i]-dt)
 		u.flash=maxf(0,u.flash-dt)
 		u.cloud=maxf(0,u.cloud-dt)
-		var stride=[14,20,13][u.k]
+		var stride=STRIDE[u.k]
 		var last_step=int(u.s/stride)
 		u.s+=dt*SPEED[u.k]*factor
 		if int(u.s/stride)>last_step:
-			sound.emit(10+u.k,u.p.x,0.0)
+			sound.emit(FOOTFALL[u.k],u.p.x,0.0)
 		var line=route_of(u)
 		u.p=line.sample_baked(u.s)
 		u.draw_at=march_position(u)

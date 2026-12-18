@@ -157,6 +157,8 @@ func file_checks():
 	file.close()
 	var loaded=MapStore.load_map("map_old")
 	assert(loaded.portal==v(1,2) and loaded.base==v(18,5) and loaded.best==1)
+	# Its waves predate the exo-soldier: they get none.
+	assert(loaded.waves==[[3,0,0,0]])
 	var r=MapStore.route(loaded)
 	assert(r.ok and r.walks.size()==1 and r.walks[0].size()==road.size()+2)
 	MapStore.remove("map_old")
@@ -171,7 +173,7 @@ func battle_checks():
 	assert(b.cells.has(b.center(v(1,6))) and b.cells.has(b.center(v(18,1))))
 	for cell in MapStore.blocks(map):assert(not b.cells.has(b.center(cell)))
 	for cell in [v(12,6),v(14,5),v(10,3)]:assert(b.road.has(cell))
-	map.waves=[[9,6,2]]
+	map.waves=[[9,6,2,2]]
 	b=CustomBattle.new(map)
 	b.start()
 	var seen={}
@@ -180,7 +182,7 @@ func battle_checks():
 		b.tick(STEP)
 		if b.phase!="fight":break
 	assert(b.phase=="lost" or b.phase=="won")
-	for k in 3:assert(seen.has([k,0]) and seen.has([k,1]))
+	for k in 4:assert(seen.has([k,0]) and seen.has([k,1]))
 	assert(b.breaches>0)
 	print("PASS battle on two routes: every kind took both, %d reached the Tree"%b.breaches)
 

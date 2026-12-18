@@ -4,6 +4,9 @@ const ARMOR=Color("ccd9df")
 const RUST=Color("aa3644")
 const ORANGE=Color("ff872b")
 var poses=[]
+# The same atlas mirrored, for units walking left. A flip of the whole sheet
+# also reverses the column order: column c is found at 11-c.
+var mirrored=[]
 var postures=[]
 var guardian=[]
 var elder=[]
@@ -47,6 +50,9 @@ func init_poses():
 					if c.a>0 and c.v>0.26:
 						im.set_pixel(x,y,c.lerp(WHITE if variant==1 else ICE,0.78))
 		poses.append(im)
+		var left=im.duplicate()
+		left.flip_x()
+		mirrored.append(left)
 
 func cloud(p):
 	for i in [-1,0,1]:
@@ -58,11 +64,18 @@ func cloud(p):
 	segment(p+Vector2(1,5),p+Vector2(-1,8),GOLD,2)
 
 # Distance on the path determines the exact stride in both views.
+# Kinds: soldier, spider, mech and the exo-soldier (row 3 of scouts.png).
 func march_frame(k,distance):
-	return [0,1,2,1][int(distance/[4.6,4.4,4.9][k])%4]
+	return [0,1,2,1][int(distance/[4.6,4.4,4.9,5.0][k])%4]
+
+# The sprites face right. A unit walking left, or falling while it walked
+# left, is drawn from the mirrored atlas; the front and back views stay.
+func faces_left(dir,dead=false):
+	return dir.x< -0.3 and (dead or absf(dir.y)<=0.65)
 
 func march_anchor(u,emergence):
-	return u.get("draw_at",u.p)-Vector2(7,-7 if u.k==1 else 4)*(1.0-emergence)
+	var behind=-1 if faces_left(u.get("draw_dir",u.dir)) else 1
+	return u.get("draw_at",u.p)-Vector2(7*behind,-7 if u.k==1 else 4)*(1.0-emergence)
 
 func enemy(u,age=-1.0):
 	var dead=age>=0
@@ -78,21 +91,22 @@ func enemy(u,age=-1.0):
 	elif dir.y< -0.65:
 		column+=9
 	if dead:
-		column=3+mini(2,int(age/[0.14,0.095,0.29][k]))
+		column=3+mini(2,int(age/[0.14,0.095,0.29,0.18][k]))
 	if age>1.35:
 		for i in 6:
 			if age<2.5+0.29*i:
 				bar(p+Vector2(sin(i*7)*10,cos(i*5)*3),3+i%3,2,STEEL if i%2 else INK)
 		return
-	oval(p+Vector2(0,1),[8,10,13][k],2,Color("986449"))
+	oval(p+Vector2(0,1),[8,10,13,9][k],2,Color("986449"))
 	if not dead:
 		var dust=int(u.s)%7
 		bar(p-dir*(4+dust)+Vector2(0,-dust*0.55),4-int(dust/2),2,Color("ffdc9b"))
 		if u.slow.max()>0:
 			bar(p,15,2,ICE)
-	var sprite=poses[1+u.hit if flash else 0]
+	var left=faces_left(dir,dead)
+	var sprite=(mirrored if left else poses)[1+u.hit if flash else 0]
 	var anchor=Vector2i(p.round())*2-Vector2i(36,66)
-	var region=Rect2i(column*72,k*72,72,72)
+	var region=Rect2i((11-column if left else column)*72,k*72,72,72)
 	if emergence<1.0:
 		var img=sprite.get_region(region)
 		var w=roundi(18+18*emergence)*2
@@ -110,22 +124,23 @@ func enemy(u,age=-1.0):
 			var a=p+Vector2(8*sin(i*4+age*2),-13-20*fposmod(age+i*0.31,0.6))
 			oval(a,3,3,STEEL if i%2 else DIM)
 	if dead:
-		var dt=age-[0.05,0.07,0.55][k]
+		# The exo's power pack bursts in cyan sparks as its frame shuts down.
+		var dt=age-[0.05,0.07,0.55,0.12][k]
 		if dt>=0 and dt<0.5:
-			for i in (14 if k==2 else 7):
+			for i in [7,7,14,10][k]:
 				var t=dt*2
 				var splinter=p+Vector2(sin(i*17)*t*22,-7-50*t*(1-t)+cos(i)*t*8+6*t)
-				dot(splinter,[GOLD,STEEL,ORANGE][i%3],2+i%2)
+				dot(splinter,([ICE,STEEL,GOLD] if k==3 else [GOLD,STEEL,ORANGE])[i%3],2+i%2)
 			if k>0 and dt<0.16:
-				oval(p-Vector2(0,7),int(dt*48)+2,int(dt*32)+2,GOLD)
+				oval(p-Vector2(0,7),int(dt*48)+2,int(dt*32)+2,ICE if k==3 else GOLD)
 
 # Drawn body size. Units of the forest map have no size of their own.
 # (A default in get() is evaluated even when the key exists.)
 func sprite_w(u):
-	return u.sprite_w if u.has("sprite_w") else [9,10,14][u.k]
+	return u.sprite_w if u.has("sprite_w") else [9,10,14,11][u.k]
 
 func sprite_h(u):
-	return u.sprite_h if u.has("sprite_h") else [20,13,27][u.k]
+	return u.sprite_h if u.has("sprite_h") else [20,13,27,22][u.k]
 
 # Marks on the ground under every unit, such as a support aura.
 func ground_marks():
@@ -165,7 +180,8 @@ func free_meter(r):
 
 func health_meter(u):
 	var p=Vector2i(u.get("draw_at",u.p).round())
-	var w=19 if u.k==2 else 13
+	# Kind 3 is the exo on Fantasy maps and the monk on Sci-Fi maps.
+	var w=19 if u.k==2 else (15 if u.k==3 and not city else 13)
 	var h=sprite_h(u)+2
 	var dir=u.get("draw_dir",u.dir)
 	var side=(1 if dir.y>0 else -1)*(-1 if u.k==1 else 1)

@@ -162,7 +162,7 @@ func wave_tile():
 	var label="СЛЕДУЮЩАЯ ВОЛНА  %d  >"%(next+1) if next!=b.wave else "СОСТАВ ВОЛНЫ  %d  >"%(b.wave+1)
 	text(547,291,label if not finished else "СОСТАВ ВОЛНЫ",accent(),true)
 	if next!=b.wave:counts=b.wave_plan()[next]
-	var lineup="ЛУЧ %d  РЫЦ %d  ГОЛ %d  МОН %d" if counts.size()>3 else ("ЛУЧН. %d  РЫЦ. %d  ГОЛЕМ %d" if city else "ПЕХОТА %d  ПАУКИ %d  МЕХ %d")
+	var lineup=("ЛУЧ %d  РЫЦ %d  ГОЛ %d  МОН %d" if city else "ПЕХ %d  ПАУ %d  МЕХ %d  ЭКЗ %d") if counts.size()>3 else ("ЛУЧН. %d  РЫЦ. %d  ГОЛЕМ %d" if city else "ПЕХОТА %d  ПАУКИ %d  МЕХ %d")
 	text(547,307,lineup%counts,WHITE,true)
 	if b.ready_wave():
 		var label_start="НАЧАТЬ ВОЛНУ  >"
@@ -214,11 +214,11 @@ func dossier():
 	for j in b.wave_plan().size():
 		button(102+stride*j,68,stride-5,23,"ВОЛНА %d"%(j+1)+("  •" if b.wave==j else ""),"wave"+str(j),true,scouting==j)
 	var counts=b.wave_plan()[scouting]
-	var names=["ЛУЧНИЦА","РЫЦАРЬ","ГОЛЕМ","МОНАХ"] if city else ["СОЛДАТ","ПАУК","МЕХА"]
-	var traits=["ВЫХОДИТ В ТРОЙКЕ","ИММУНИТЕТ К ЗАМЕДЛЕНИЮ","ИММУНИТЕТ К ЗАМЕДЛЕНИЮ","АУРА ВДВОЕ СНИЖАЕТ УРОН ПО СОСЕДЯМ"] if city else ["БРОНЯ СМЯГЧАЕТ УДАР КАМНЕЙ","БЫСТРО БЕЖИТ В СТАЕ","ТЯЖЁЛАЯ МАШИНА"]
+	var names=["ЛУЧНИЦА","РЫЦАРЬ","ГОЛЕМ","МОНАХ"] if city else ["СОЛДАТ","ПАУК","МЕХА","ЭКЗОСОЛДАТ"]
+	var traits=["ВЫХОДИТ В ТРОЙКЕ","ИММУНИТЕТ К ЗАМЕДЛЕНИЮ","ИММУНИТЕТ К ЗАМЕДЛЕНИЮ","АУРА ВДВОЕ СНИЖАЕТ УРОН ПО СОСЕДЯМ"] if city else ["БРОНЯ СМЯГЧАЕТ УДАР КАМНЕЙ","БЫСТРО БЕЖИТ В СТАЕ","ТЯЖЁЛАЯ МАШИНА","БРОНЯ ОТ КАМНЕЙ. ЗАМЕДЛЕНИЕ ВДВОЕ СЛАБЕЕ"]
 	var columns=[230,304,370,434,505]
 	for j in 5:text(columns[j],101,["ЧИСЛО","ЗДОРОВЬЕ","СКОРОСТЬ","ЭНЕРГОН" if city else "ЗОЛОТО","ПРОРЫВ"][j],DIM,true)
-	# A chapter with monks needs a fourth, so all rows get shorter.
+	# A chapter with monks or exo-soldiers needs a fourth, so all rows get shorter.
 	var kinds=counts.size()
 	var row=53 if kinds==3 else 41
 	var lift=0 if kinds==3 else 5
@@ -226,7 +226,7 @@ func dossier():
 		var y=114+row*k-lift
 		var on=counts[k]>0
 		tile(102,y,436,row-4,PLATE if on else Color("151f36"),EDGE if on else Color("2a3b56"))
-		var feet=([34,36,43,36] if city else [35,31,38])[k]-(0 if kinds==3 else [4,5,8,5][k])
+		var feet=([34,36,43,36] if city else [35,31,38,35])[k]-(0 if kinds==3 else [4,5,8,5][k])
 		dossier_actor(k,Vector2(130,y+feet))
 		var top=y+(11 if kinds==3 else 8)
 		var low=y+(29 if kinds==3 else 23)
@@ -234,7 +234,7 @@ func dossier():
 		var nums=[counts[k],b.health_for(scouting)[k],(City.MARCH if city else Battle.SPEED)[k],(b.rewards if city else b.loot)[k],(City.CITY_DAMAGE if city else Battle.BASE_DAMAGE)[k]]
 		for j in 5:text(columns[j],top,str(nums[j]) if on else "-",[accent(),WHITE,WHITE,currency_color(),CORAL][j] if on else EDGE,true)
 		if on:
-			var protected=(city and k in [1,2]) or (not city and k==0)
+			var protected=(city and k in [1,2]) or (not city and k in [0,Battle.EXO])
 			if protected:shield(Vector2(166,low+4),not city)
 			if city and k==City.MONK:ring(Vector2(166,low+3),5,SUN)
 			var marked=protected or (city and k==City.MONK)

@@ -32,7 +32,7 @@ func verify():
 				for x in 60:
 					assert(idle.get_pixel(x,y).a==pose.get_pixel(x,y).a)
 	var rewards=[]
-	for k in 3:
+	for k in 4:
 		b.phase="fight"
 		b.pending=[[k,2]]
 		b.spawn_time=0
@@ -43,7 +43,7 @@ func verify():
 		b.fire(b.dict_tower(Vector2(112,136),0),u)
 		assert(b.gold==gold+b.BOUNTY[k])
 		rewards.append(b.effects.back().value)
-	assert(rewards==[15,10,80])
+	assert(rewards==[15,10,80,30])
 	var balance=b.gold
 	game.render()
 	assert(balance==b.gold)

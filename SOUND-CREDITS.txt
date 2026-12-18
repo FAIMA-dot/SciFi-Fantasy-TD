@@ -50,3 +50,6 @@ https://creativecommons.org/publicdomain/zero/1.0/
 
 Фон карт Сай-фай
 city_bed.wav (улицы, трафик, электросеть, неон, маглевы и ховеркары) синтезирован для игры (source_art/city_ambience.py).
+
+Звуки экзосолдата
+exo_arrive.wav (гидравлика, моторы, удар рамы), exo_step.wav (тяжёлый шаг) и exo_down_0–3.wav (рама отключается и падает) синтезированы для игры (source_art/exo_sounds.py).

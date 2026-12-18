@@ -37,9 +37,16 @@ func init_art():
 # An offset for drawings with fixed coordinates, such as the reactor: on an
 # editor map the base can stand on any cell. Zero everywhere else.
 var nudge=Vector2.ZERO
+# A vertical line to reflect drawings around, for a unit drawn by hand that
+# walks left. Null draws everything as is.
+var mirror=null
+var flips={}
 func box(x,y,w,h,c):
 	if w>0 and h>0:
-		frame.fill_rect(Rect2i(roundi(2*(x+nudge.x)),roundi(2*(y+nudge.y)),int(2*w),int(2*h)),c)
+		var r=Rect2i(roundi(2*(x+nudge.x)),roundi(2*(y+nudge.y)),int(2*w),int(2*h))
+		# Mirror whole backing pixels, so the reflection is exact.
+		if mirror!=null:r.position.x=roundi(4*(mirror+nudge.x))-r.end.x
+		frame.fill_rect(r,c)
 
 func bar(p,w,h,c):
 	box(p.x-w/2.0,p.y-h/2.0,w,h,c)
@@ -59,7 +66,14 @@ func oval(p,w,h,c):
 		box(p.x-dx,p.y+j,dx*2+1,1,c)
 
 func stamp(im,p):
-	frame.blit_rect_mask(im,im,Rect2i(Vector2i.ZERO,im.get_size()),Vector2i((p*2).round())-im.get_size()/2)
+	var at=Vector2i((p*2).round())-im.get_size()/2
+	if mirror!=null:
+		if not flips.has(im):
+			flips[im]=im.duplicate()
+			flips[im].flip_x()
+		at.x=roundi(4*mirror)-at.x-im.get_width()
+		im=flips[im]
+	frame.blit_rect_mask(im,im,Rect2i(Vector2i.ZERO,im.get_size()),at)
 
 func text(x,y,s,c=WHITE,center=false):
 	s=str(s).to_upper()

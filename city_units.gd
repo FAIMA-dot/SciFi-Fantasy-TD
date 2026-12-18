@@ -423,6 +423,12 @@ func enemy(u,age=-1.0):
 	var phase0=int(u.s/[5.0,6.0,8.0,5.0][u.k])%4
 	var step=[0,1,0,-1][phase0]
 	var bob=phase0%2
+	# Archers, knights and the golem are drawn facing right. Walking left they
+	# are drawn mirrored, as if walking right. The monk turns his staff himself.
+	var left=u.k!=City.MONK and u.dir.x< -0.3 and absf(u.dir.y)<=0.65
+	if left:
+		mirror=p.x
+		u=u.merged({"dir":Vector2(-u.dir.x,u.dir.y)},true)
 	oval(p+Vector2(0,1),[9,11,19,9][u.k],3,DEEP)
 	if u.cloud>0:bar(p,15,2,ICE)
 	if since<0.2:
@@ -432,6 +438,7 @@ func enemy(u,age=-1.0):
 		1:knight(p,u,step,bob)
 		2:siege_walk(p,u)
 		3:monk(p,u,step,bob)
+	mirror=null
 	if u.flash>0:
 		var z=p-Vector2(0,20 if u.k==2 else 10)
 		for d in 4:

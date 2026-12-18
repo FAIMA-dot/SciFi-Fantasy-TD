@@ -24,12 +24,13 @@ const OPEN_DECOR=["flowers"]
 const DECOR_GAP=Vector2i(3,4)
 const MAX_WAVES=8
 # Per enemy kind: step of the wave editor and the largest count in one wave.
-# Fantasy maps send soldiers, spiders and mechs; Sci-Fi maps archers, knights,
-# golems and monks.
-const STEP={false:[3,1,1],true:[3,1,1,1]}
-const CAP={false:[60,45,6],true:[60,30,8,8]}
+# Fantasy maps send soldiers, spiders, mechs and exo-soldiers; Sci-Fi maps
+# archers, knights, golems and monks. A map saved before the exo-soldier gets
+# none in its waves.
+const STEP={false:[3,1,1,1],true:[3,1,1,1]}
+const CAP={false:[60,45,6,30],true:[60,30,8,8]}
 const DEFAULT_WAVES={
-	false:[[6,3,0],[9,9,0],[12,12,0],[12,15,1],[15,18,2]],
+	false:[[6,3,0,0],[9,9,0,0],[12,12,0,0],[12,15,1,3],[15,18,2,6]],
 	true:[[6,0,0,0],[9,2,0,0],[12,4,0,1],[15,8,2,2],[24,12,4,4]]}
 # The base in the nominative, genitive, dative and instrumental case.
 const BASE_WORDS={false:["ДРЕВО","ДРЕВА","ДРЕВУ","ДРЕВОМ"],true:["РЕАКТОР","РЕАКТОРА","РЕАКТОРУ","РЕАКТОРОМ"]}
