@@ -9,20 +9,33 @@ var glows=[]
 var gate_opening=0.0
 var gates
 var cell_tint=Image.create(60,60,false,Image.FORMAT_RGBA8)
-# Built-in maps keep the portal and the base on row 4. A map from the editor
-# can move each of them to any row; the art follows by these offsets.
+# Built-in maps keep the portal in column 1 and the base in column 18; the
+# Neon Viaduct moves them along the edges. A map from the editor can put each of
+# them on any cell, centred on it; the art follows by these offsets from the
+# places drawn on the built-in maps. The editor shows its draft through `stage`.
 var custom_floor=null
-var stage_rows=null
+var stage=null
 var heart:
-	get:return Vector2(602,162+base_shift())
+	get:return Vector2(602,162)+base_offset()
 
-func portal_shift():
-	if stage_rows!=null:return (stage_rows[0]-4)*32.0
-	return b.path.get_point_position(0).y-168.0
+func editor_cells():
+	if stage!=null:return stage
+	if b.get("map")!=null:return [b.map.portal,b.map.base]
+	return [null,null]
 
-func base_shift():
-	if stage_rows!=null:return (stage_rows[1]-4)*32.0
-	return b.path.get_point_position(b.path.point_count-1).y-168.0
+func portal_offset():
+	var cells=editor_cells()
+	if cells[0]!=null:
+		var c=Battle.center(cells[0])
+		return Vector2(c.x-(45.0 if city else 40.0),c.y-168.0)
+	return Vector2(0,b.path.get_point_position(0).y-168.0)
+
+func base_offset():
+	var cells=editor_cells()
+	if cells[1]!=null:
+		var c=Battle.center(cells[1])
+		return Vector2(c.x-(602.0 if city else 600.0),c.y-168.0)
+	return Vector2(0,b.path.get_point_position(b.path.point_count-1).y-168.0)
 
 func make_forest():
 	cell_tint.fill(Color("00443377"))
@@ -94,4 +107,5 @@ func gate_index():
 
 func gate():
 	var i=gate_index()
-	frame.blend_rect(gates,Rect2i((i%12)*160,(i/12)*160,160,160),Vector2i(0,228+roundi(2*portal_shift())))
+	var at=(portal_offset()*2).round()
+	frame.blend_rect(gates,Rect2i((i%12)*160,(i/12)*160,160,160),Vector2i(int(at.x),228+int(at.y)))

@@ -1,6 +1,7 @@
 extends "res://actors.gd"
 
 const City=preload("res://city_battle.gd")
+const MapStore=preload("res://map_store.gd")
 const NAVY=Color("101932")
 const DEEP=Color("17294a")
 const IRON=Color("36537b")
@@ -85,11 +86,9 @@ func deck_tile(x,y):
 	for j in 6:
 		box(x+rng.randi_range(4,23),y+rng.randi_range(4,24),rng.randi_range(1,4),1,metal.lightened(0.035))
 
-# The road along a route. The editor passes its own route; battles use theirs.
-func street(path=null,road=null):
-	if path==null:
-		path=b.path
-		road=b.road
+# The road along the route of a built-in map.
+func street():
+	var path=b.path
 	for layer in 5:
 		var width=[36,33,31,28,24][layer]
 		var color=[NAVY,Color("87a2b6"),Color("334459"),Color("8999b2"),Color("697e99")][layer]
@@ -97,7 +96,7 @@ func street(path=null,road=null):
 			var a=path.get_point_position(i-1)
 			var z=path.get_point_position(i)
 			bevel(minf(a.x,z.x)-width/2,minf(a.y,z.y)-width/2,absf(a.x-z.x)+width,absf(a.y-z.y)+width,color,5)
-	road_edges(road)
+	road_edges(b.road)
 	lane_marks(path)
 
 # Kerb lights where the road ends on a side, and grit on the asphalt.
@@ -288,7 +287,7 @@ func city_map():
 	var key="viaduct" if b.campaign else ("custom" if b.get("map")!=null else "district")
 	if not city_maps.has(key):
 		if b.campaign:make_viaduct()
-		elif key=="custom":make_custom_city(b.map,b.path,b.road)
+		elif key=="custom":make_custom_city(b.map)
 		else:make_district()
 		city_maps[key]={"image":district,"lamps":lamps,"neon":neon,"circuit":circuit,"lights":road_lights,"signals":signals}
 	var m=city_maps[key]
@@ -392,7 +391,7 @@ func make_mirror():
 
 func forest_gate():
 	if mirror_frames.is_empty():make_mirror()
-	var p=Vector2(45,152+portal_shift())
+	var p=Vector2(45,152)+portal_offset()
 	var energy=clampf(gate_opening/0.28,0,1)
 	for fx in b.effects:
 		if fx.k==5:energy=maxf(energy,fx.ttl/0.6)
@@ -418,7 +417,7 @@ func forest_gate():
 		bar(p,1,26*energy,WHITE)
 
 func core():
-	nudge=base_shift()
+	nudge=base_offset()
 	var p=Vector2(602,157)
 	oval(p+Vector2(0,15),26,10,NAVY)
 	for j in [15,11,7]:
@@ -441,13 +440,13 @@ func core():
 		box(591,y,22,1,WHITE)
 	ring(p-Vector2(0,8),22,ICE,1,0.35)
 	bar(Vector2(602,119+sin(clock*4)),2,5,WHITE)
-	nudge=0.0
+	nudge=Vector2.ZERO
 
 # ---------- Sci-Fi maps from the editor ----------
-# The district skyline and decks, the decks at both ends narrowed around the
-# rows of the portal and the reactor, the author's decor and road. Without a
-# finished route (while editing) the road is drawn cell by cell.
-func make_custom_city(map,path,road):
+# The district skyline and decks over the whole field, the author's decor and
+# road. The road follows the links of the map, so the editor and the battle show
+# the same streets, side lanes stay apart and forks join cleanly.
+func make_custom_city(map):
 	lamps=[]
 	neon=[]
 	circuit=[]
@@ -455,7 +454,7 @@ func make_custom_city(map,path,road):
 	signals=[]
 	rng.seed=52023
 	skyline()
-	for site in [[9,53,21],[35,81,17],[572,62,22],[607,46,24]]:
+	for site in [[9,53,21],[572,62,22],[607,46,24]]:
 		tower_block(site[0],site[1],site[2],280-site[1],3)
 	for x in range(-5,640,24):
 		tower_block(x,rng.randi_range(226,262),22,rng.randi_range(58,78),3)
@@ -464,19 +463,12 @@ func make_custom_city(map,path,road):
 	for i in 20:
 		tops.append(56)
 		base.append(248)
-	for end in [[0,1,map.portal],[19,18,map.base]]:
-		var top=24+32*end[2]
-		tops[end[0]]=clampi(top,56,248)
-		base[end[0]]=clampi(top+32,56,248)
-		tops[end[1]]=clampi(top-32,56,248)
-		base[end[1]]=clampi(top+64,56,248)
-	decks(tops,base,[])
+	decks(tops,base,[0,19])
 	for pt in [[124,259],[285,258],[456,258]]:pylon(pt[0],pt[1])
 	for wire in [[2,239,124,259,13],[124,259,285,258,12],[285,258,456,258,14],[456,258,640,236,13]]:
 		cable(Vector2(wire[0],wire[1]),Vector2(wire[2],wire[3]),wire[4])
 	for cell in map.decor:city_decor(cell,map.decor[cell])
-	if path!=null:street(path,road)
-	else:cell_street(road)
+	link_street(map)
 	district=frame.duplicate()
 
 func city_decor(cell,kind):
@@ -495,16 +487,75 @@ func city_decor(cell,kind):
 			box(v.x-5,v.y+11,10,2,IRON)
 			pylon(v.x,v.y-18)
 
-# Road cells joined to their neighbours, for a route that is still being drawn.
-func cell_street(road):
+# Which way the enemies cross each link: along the routes of a finished road,
+# else away from the portal.
+func flow_of(map):
+	var flow={}
+	var r=MapStore.route(map)
+	if r.ok:
+		for walk in r.walks:
+			for i in range(1,walk.size()):flow[[walk[i-1],walk[i]]]=true
+		return flow
+	if map.portal==null:return flow
+	var seen={map.portal:true}
+	var queue=[map.portal]
+	while queue:
+		var c=queue.pop_front()
+		for n in MapStore.links(map,c):
+			if seen.has(n):continue
+			seen[n]=true
+			flow[[c,n]]=true
+			queue.append(n)
+	return flow
+
+# Asphalt on every road cell and along every link; kerb lights where a cell has
+# no link; lane marks along the links, their arrows the way the enemies go, and
+# bollards at the outside of turns.
+func link_street(map):
+	var steps=[Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT]
+	var flow=flow_of(map)
 	for layer in 5:
 		var width=[36,33,31,28,24][layer]
 		var color=[NAVY,Color("87a2b6"),Color("334459"),Color("8999b2"),Color("697e99")][layer]
-		for p in road:
+		for p in map.road:
 			var c=Battle.center(p)
 			bevel(c.x-width/2,c.y-width/2,width,width,color,5)
-			for dir in [Vector2.RIGHT,Vector2.DOWN]:
-				if road.has(p+dir):
-					var z=c+dir*32
-					box(minf(c.x,z.x)-width/2+5,minf(c.y,z.y)-width/2+5,absf(c.x-z.x)+width-10,absf(c.y-z.y)+width-10,color)
-	road_edges(road)
+			for k in [1,2]:
+				if map.road[p]&(1<<k)==0:continue
+				var z=c+steps[k]*32
+				box(minf(c.x,z.x)-width/2+5,minf(c.y,z.y)-width/2+5,absf(c.x-z.x)+width-10,absf(c.y-z.y)+width-10,color)
+	var count=0
+	for p in map.road:
+		var center=Battle.center(p)
+		for k in 4:
+			if map.road[p]&(1<<k):continue
+			var dir=steps[k]
+			var edge=center+dir*15
+			bar(edge,1 if dir.x else 14,14 if dir.x else 1,NAVY)
+			bar(edge,1 if dir.x else 8,8 if dir.x else 1,SUN)
+		for j in 8:
+			box(center.x+rng.randi_range(-10,8),center.y+rng.randi_range(-10,10),rng.randi_range(1,3),1,Color("7589a2"))
+		for k in [1,2]:
+			if map.road[p]&(1<<k)==0:continue
+			var d=steps[k]
+			var start=center
+			var known=flow.has([p,p+d]) or flow.has([p+d,p])
+			if flow.has([p+d,p]) and not flow.has([p,p+d]):
+				d=-d
+				start+=steps[k]*32
+			for at in [9,23]:
+				var q=start+d*at
+				count+=1
+				if count%5==3 and known:
+					road_lights.append([q,d])
+					for side in [-1,1]:segment(q-d*2+d.orthogonal()*side*4,q+d*2,Color("dfe7e5"),2)
+				else:segment(q-d*2,q+d*2,Color("b7c3ca"),2)
+		var out=[]
+		for k in 4:
+			if map.road[p]&(1<<k):out.append(steps[k])
+		if out.size()==2 and out[0].dot(out[1])==0 and p!=map.portal and p!=map.base:
+			var v=center-(out[0]+out[1])*13
+			bar(v,6,6,NAVY)
+			bar(v,4,4,IRON)
+			bar(v,3,2,SUN)
+			neon.append(v)

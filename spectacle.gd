@@ -357,7 +357,7 @@ var river_seasons=[]
 var custom_seasons=[]
 const CANOPY=Rect2i(1120,236,158,116)
 func canopy_at():
-	return CANOPY.position+Vector2i(0,roundi(2*base_shift()))
+	return CANOPY.position+Vector2i((base_offset()*2).round())
 
 func season_cache():
 	if b.campaign:return river_seasons
@@ -401,7 +401,7 @@ func damage_scene():
 		for j in tier*4:
 			bar(heart+Vector2(sin(j*21)*27,22+cos(j*17)*4),3,1,Color("bf603c"))
 	else:
-		nudge=base_shift()
+		nudge=base_offset()
 		var origin=Vector2(602,148)
 		var dim=Color("45314d")
 		var alarm=(SUN if tier<3 else CORAL).lerp(dim,0.23+0.17*sin(clock*6)) if b.lives else dim
@@ -427,4 +427,4 @@ func damage_scene():
 				var f=fposmod(clock*0.69+i/4.0,1.0)
 				var q=origin+Vector2(16+6*sin(i*2+f*5),-17-24*f)
 				oval(q,roundi(4+f*3),4,Color("434863") if i%2 else Color("66617a"))
-		nudge=0.0
+		nudge=Vector2.ZERO

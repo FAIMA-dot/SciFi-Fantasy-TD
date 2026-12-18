@@ -1,19 +1,20 @@
 extends "res://console.gd"
 # The map editor, built into the game. The main menu opens a list of the
-# player's maps; a map opens on the field: paint the road from the portal to the
-# base, move the portal and the base along their edges, place decor, set the
-# waves, save and play. Maps live in user://maps (see map_store.gd).
-const MapStore=preload("res://map_store.gd")
+# player's maps; a map opens on the field: place the portal on any cell, draw the
+# road from it (it may split and join again), put the base at its end, set the
+# waves, save and play. Decor grows along the road by itself. Maps live in
+# user://maps (see map_store.gd).
 const CustomBattle=preload("res://custom_battle.gd")
 const CustomCity=preload("res://custom_city.gd")
 const PAGE=5
-const TOOL_NAMES={"road":"ТРОПА","erase":"ЛАСТИК","portal":"ПОРТАЛ","stone":"КАМЕНЬ","bush":"КУСТ",
-	"flowers":"ЦВЕТЫ","crate":"КОНТЕЙНЕР","substation":"ПОДСТАНЦИЯ","pylon":"ОПОРА ЛЭП"}
+const TOOLS=["portal","road","erase","base"]
+const TOOL_NAMES={"portal":"ПОРТАЛ","road":"ТРОПА","erase":"ЛАСТИК"}
 var meadow=preload("res://meadow.gd").new()
 var library=false
 var library_maps=[]
 var library_page=0
 var library_confirm=""
+var library_issues={}
 var editing=false
 var draft=null
 var draft_route=null
@@ -33,6 +34,8 @@ func open_library():
 	buttons.clear()
 	library=true
 	library_maps=MapStore.list()
+	library_issues={}
+	for map in library_maps:library_issues[map.id]=MapStore.problem(map)
 	library_page=clampi(library_page,0,maxi(0,ceili(library_maps.size()/float(PAGE))-1))
 	library_confirm=""
 
@@ -50,7 +53,7 @@ func map_library():
 		var map=library_maps[index]
 		var y=84+40*i
 		var tint=AQUA if map.sci else MINT
-		var issue=MapStore.problem(map)
+		var issue=library_issues.get(map.id,"")
 		tile(130,y,380,36)
 		text(140,y+7,map.name,WHITE)
 		if issue=="":text(140,y+21,("САЙ-ФАЙ" if map.sci else "ФЭНТЕЗИ")+"  /  ВОЛН %d"%map.waves.size(),tint)
@@ -106,6 +109,7 @@ func library_action(id):
 		return
 
 func play_map(map):
+	MapStore.dress(map)
 	if MapStore.problem(map)!="":return
 	play(21)
 	editing=false
@@ -115,20 +119,25 @@ func play_map(map):
 
 # ---------- The editor ----------
 func tools():
-	return ["road","erase","portal","base"]+MapStore.DECOR[draft.sci]
+	return TOOLS
 
 func tool_name(t):
-	if t=="base":return "РЕАКТОР" if draft.sci else "ДРЕВО"
+	if t=="base":return MapStore.word(draft,0)
 	return TOOL_NAMES[t]
 
+func pick(t):
+	tool=TOOLS.find(t)
+
+# A new map starts with the portal; a map with a portal opens on the road.
 func open_editor(map):
 	buttons.clear()
 	library=false
 	editing=true
 	draft=map
 	draft_dirty=true
+	draft_route=null
 	preview=null
-	tool=0
+	pick("portal" if map.portal==null else "road")
 	stroke=null
 	history=[]
 	unsaved=false
@@ -156,25 +165,21 @@ func editor_frame(delta):
 	if draft_dirty and (stroke==null or since_bake>0.15):bake_preview()
 	editor_render()
 
-# Rebuild the field picture from the draft. A finished route gets the same
-# road as in battle; a route still being drawn is shown cell by cell.
+# Rebuild the field picture from the draft: decor along the road, the road by its
+# links, the base. The battle draws the same picture.
 func bake_preview():
 	draft_dirty=false
 	since_bake=0.0
+	var was=draft_route
+	MapStore.dress(draft)
 	draft_route=MapStore.route(draft)
+	if was!=null and not was.ok and draft_route.ok:say("ТРОПА ГОТОВА")
 	if not draft.sci:
 		preview=meadow.build(self,draft)
 		return
-	var road=draft.road.duplicate()
-	road[MapStore.portal_cell(draft)]=true
-	road[MapStore.base_cell(draft)]=true
-	var path=null
-	if draft_route.ok:
-		path=Curve2D.new()
-		for point in draft_route.points:path.add_point(Battle.center(point))
 	var old=frame
 	frame=Image.create(1280,720,false,Image.FORMAT_RGBA8)
-	make_custom_city(draft,path,road)
+	make_custom_city(draft)
 	preview=district
 	frame=old
 
@@ -182,17 +187,38 @@ func field_cell(pos):
 	if pos.x<0 or pos.x>=640 or pos.y<24 or pos.y>=280:return null
 	return Vector2(floorf(pos.x/32),floorf((pos.y-24)/32))
 
+# The cells a tool takes on the field: the portal rises into the cell above,
+# the base spreads three cells wide and two high.
+func footprint_of(t,cell):
+	match t:
+		"portal":return [cell+Vector2.UP,cell]
+		"base":return MapStore.zone(cell)
+	return [cell]
+
+func outline(cells,good):
+	var low=cells[0]
+	var high=cells[0]
+	for c in cells:
+		low=Vector2(minf(low.x,c.x),minf(low.y,c.y))
+		high=Vector2(maxf(high.x,c.x),maxf(high.y,c.y))
+	var x=low.x*32
+	var y=24+low.y*32
+	var w=(high.x-low.x+1)*32
+	var h=(high.y-low.y+1)*32
+	trim(x,y,w,h,INK)
+	trim(x+1,y+1,w-2,h-2,MINT if good else RED)
+
 func editor_render():
 	buttons.clear()
 	frame.blit_rect(preview,Rect2i(0,48,1280,512),Vector2i(0,48))
-	stage_rows=[draft.portal,draft.base]
+	stage=[draft.portal,draft.base]
 	if draft.sci:
-		forest_gate()
-		core()
+		if draft.portal!=null:forest_gate()
+		if draft.base!=null:core()
 	else:
-		gate()
-		heart_light()
-	stage_rows=null
+		if draft.portal!=null:gate()
+		if draft.base!=null:heart_light()
+	stage=null
 	var t=tools()[tool]
 	for x in range(MapStore.FIRST_COL,MapStore.LAST_COL+2):
 		for y in range(MapStore.TOP_ROW,MapStore.BOTTOM_ROW+2):
@@ -204,14 +230,7 @@ func editor_render():
 			trim(c.x-15,c.y-15,30,30,CORAL.lerp(WHITE,pulse*0.4))
 			trim(c.x-14,c.y-14,28,28,INK)
 	var hover=field_cell(get_local_mouse_position()/2.0)
-	if hover!=null and not waves_open:
-		var target=hover
-		if t=="portal":target=Vector2(1,clampi(int(hover.y),1,6))
-		if t=="base":target=Vector2(18,clampi(int(hover.y),1,6))
-		var good=can_apply(t,target)
-		var c=Battle.center(target)
-		trim(c.x-16,c.y-16,32,32,INK)
-		trim(c.x-15,c.y-15,30,30,MINT if good else RED)
+	if hover!=null and not waves_open:outline(footprint_of(t,hover),can_apply(t,hover))
 	editor_top()
 	editor_bottom(t)
 	if waves_open:waves_panel()
@@ -223,10 +242,10 @@ func editor_render():
 
 func can_apply(t,cell):
 	match t:
-		"road":return MapStore.paintable(cell)
-		"erase":return draft.road.has(cell) or draft.decor.has(cell)
-		"portal","base":return true
-	return MapStore.paintable(cell) and not draft.road.has(cell)
+		"portal":return MapStore.portal_issue(draft,cell)==""
+		"base":return MapStore.base_issue(draft,cell)==""
+		"erase":return draft.road.has(cell) or cell==draft.portal or cell==draft.base
+	return MapStore.road_cell(draft,cell) and draft.portal!=null
 
 func editor_top():
 	box(0,0,640,24,SHADE)
@@ -240,7 +259,7 @@ func editor_top():
 	text(71,8,draft.name+caret,GOLD if naming else WHITE)
 	button(230,2,70,19,"ОТМЕНИТЬ","undo",not history.is_empty())
 	button(304,2,76,19,"СОХРАНИТЬ","save",true,unsaved)
-	button(384,2,74,19,"ИГРАТЬ  >","play",MapStore.problem(draft)=="",true)
+	button(384,2,74,19,"ИГРАТЬ  >","play",MapStore.problem(draft,draft_route)=="",true)
 	button(462,2,72,19,"К КАРТАМ","leave")
 	tile(538,2,99,19,Color("1a3650") if draft.sci else Color("163c39"),accent().darkened(0.5))
 	text(587,8,"САЙ-ФАЙ" if draft.sci else "ФЭНТЕЗИ",accent(),true)
@@ -251,22 +270,27 @@ func editor_bottom(t):
 	var list=tools()
 	for i in list.size():
 		button(6+63*i,286,62,24,tool_name(list[i]),"tool%d"%i,true,i==tool)
+	button(262,286,98,24,"ДРУГОЙ ДЕКОР","decor",not draft.road.is_empty())
 	var name=tool_name(t)
+	var base=MapStore.word(draft,0)
 	var hint
 	match t:
-		"road":hint=[name+"  /  ЛКМ - ПРОЛОЖИТЬ, ПКМ - СТЕРЕТЬ","ВРАГИ ИДУТ ПО НЕЙ ОТ ПОРТАЛА К "+("РЕАКТОРУ." if draft.sci else "ДРЕВУ.")]
-		"erase":hint=[name+"  /  ЛКМ ИЛИ ПКМ - СТЕРЕТЬ","УБИРАЕТ ТРОПУ И ДЕКОР С КЛЕТКИ."]
-		"portal":hint=[name+"  /  ЛКМ - ВЫБРАТЬ СТРОКУ","ПОРТАЛ СТОИТ У ЛЕВОГО КРАЯ ПОЛЯ."]
-		"base":hint=[name+"  /  ЛКМ - ВЫБРАТЬ СТРОКУ",name+" СТОИТ У ПРАВОГО КРАЯ ПОЛЯ."]
-		_:
-			hint=[name+"  /  ЛКМ - ПОСТАВИТЬ, ПКМ - УБРАТЬ",
-				"УКРАШЕНИЕ: БАШНЮ ПОСТАВИТЬ МОЖНО." if t in MapStore.OPEN_DECOR else "ЗАНИМАЕТ КЛЕТКУ: БАШНЮ ТУТ НЕ ПОСТАВИТЬ."]
+		"portal":hint=[name+"  /  ЛКМ - ПОСТАВИТЬ ИЛИ ПЕРЕНЕСТИ","ОТСЮДА ВЫХОДЯТ ВРАГИ И НАЧИНАЕТСЯ ТРОПА."]
+		"road":hint=[name+"  /  ЛКМ - ВЕСТИ ОТ ПОРТАЛА ИЛИ ОТ ТРОПЫ, ПКМ - СТЕРЕТЬ",
+			"ТРОПУ МОЖНО РАЗВЕТВИТЬ И СВЕСТИ. В КОНЦЕ ПОСТАВЬ "+base+"."]
+		"erase":hint=[name+"  /  ЛКМ ИЛИ ПКМ - СТЕРЕТЬ","УБИРАЕТ С КЛЕТКИ ТРОПУ, ПОРТАЛ ИЛИ "+base+"."]
+		"base":hint=[name+"  /  ЛКМ - ПОСТАВИТЬ В КОНЦЕ ТРОПЫ","ВРАГИ ИДУТ К "+MapStore.word(draft,2)+". ВОКРУГ НЕГО БАШНЮ НЕ ПОСТАВИТЬ."]
 	text(10,318,hint[0],accent())
 	text(10,332,hint[1])
-	text(10,346,"КЛАВИШИ 1-7 ВЫБИРАЮТ ИНСТРУМЕНТ.",DIM)
+	text(10,346,"КЛАВИШИ 1-4 - ИНСТРУМЕНТЫ. ДЕКОР РАСТЁТ ВДОЛЬ ТРОПЫ САМ.",DIM)
 	tile(452,284,184,38)
 	if draft_route.ok:
-		text(544,291,"ТРОПА ГОТОВА  /  ДЛИНА %d"%(draft_route.walk.size()-2),MINT,true)
+		var lengths=draft_route.walks.map(func(w):return w.size()-2)
+		var shortest=lengths.min()
+		var longest=lengths.max()
+		if lengths.size()==1:text(544,291,"ТРОПА ГОТОВА  /  ДЛИНА %d"%shortest,MINT,true)
+		elif shortest==longest:text(544,291,"ПУТЕЙ %d  /  ДЛИНА %d"%[lengths.size(),shortest],MINT,true)
+		else:text(544,291,"ПУТЕЙ %d  /  ДЛИНА %d-%d"%[lengths.size(),shortest,longest],MINT,true)
 	else:
 		text(544,291,draft_route.error,CORAL,true)
 	var total=0
@@ -302,7 +326,7 @@ func waves_panel():
 	button(x0+w-108,by,92,24,"ГОТОВО","waves_done",true,true)
 
 func snapshot():
-	return {"portal":draft.portal,"base":draft.base,"road":draft.road.duplicate(),"decor":draft.decor.duplicate()}
+	return {"portal":draft.portal,"base":draft.base,"road":draft.road.duplicate(),"seed":draft.seed}
 
 func editor_action(id):
 	if id=="rename":
@@ -331,6 +355,12 @@ func editor_action(id):
 		unsaved=false
 		play_map(draft)
 	elif id=="leave":leave_editor()
+	elif id=="decor":
+		remember()
+		draft.seed=(draft.seed*7919+104729)%100003
+		draft_dirty=true
+		unsaved=true
+		play(15)
 	elif id=="waves":
 		waves_open=true
 		play(15)
@@ -357,57 +387,107 @@ func editor_action(id):
 		unsaved=true
 		play(30)
 
-func begin_stroke(pos,erase):
-	if field_cell(pos)==null:return
+func remember():
 	history.append(snapshot())
 	if history.size()>60:history.pop_front()
-	stroke={"erase":erase,"cell":null,"changed":false,"failed":false}
+
+func begin_stroke(pos,erase):
+	if field_cell(pos)==null:return
+	remember()
+	stroke={"erase":erase,"cell":null,"last":null,"changed":false,"failed":false}
 	continue_stroke(pos)
 
+# A drag visits every cell between two mouse positions, one step at a time, so a
+# fast stroke still draws a joined road.
 func continue_stroke(pos):
 	var cell=field_cell(pos)
 	if stroke==null or cell==null or cell==stroke.cell:return
+	var cells=[cell]
+	if stroke.cell!=null:cells=steps_between(stroke.cell,cell)
 	stroke.cell=cell
-	var changed=apply_tool(cell,stroke.erase)
-	if changed:
-		stroke.changed=true
-		draft_dirty=true
-		unsaved=true
-	elif changed==null and not stroke.failed:
-		stroke.failed=true
-		play(24)
+	for c in cells:
+		var changed=apply_tool(c,stroke.erase)
+		if changed:
+			stroke.changed=true
+			draft_dirty=true
+			unsaved=true
+		elif changed==null and not stroke.failed:
+			stroke.failed=true
+			play(24)
+
+static func steps_between(a,z):
+	var out=[]
+	var p=a
+	while p!=z:
+		var d=z-p
+		if absf(d.x)>=absf(d.y):p+=Vector2(signf(d.x),0)
+		else:p+=Vector2(0,signf(d.y))
+		out.append(p)
+	return out
 
 func end_stroke():
 	if stroke!=null and not stroke.changed:history.pop_back()
 	stroke=null
 
+# Say why a tool cannot act here, once per stroke. Returns null for apply_tool.
+func refuse(why):
+	if stroke!=null and not stroke.failed:say(why)
+	return null
+
 # true: the map changed, false: nothing to do, null: the tool cannot act here.
 func apply_tool(cell,erase):
 	var t=tools()[tool]
 	if erase or t=="erase":
-		if draft.road.erase(cell) or draft.decor.erase(cell):
+		if MapStore.clear(draft,cell):
+			if stroke!=null:stroke.last=null
 			play(30)
 			return true
 		return false
 	match t:
-		"road":
-			if not MapStore.paintable(cell):return null
-			if draft.road.has(cell):return false
-			draft.road[cell]=true
-			draft.decor.erase(cell)
-			play(30)
+		"portal":
+			var issue=MapStore.portal_issue(draft,cell)
+			if issue!="":return refuse(issue)
+			if draft.portal==cell:return false
+			MapStore.place_portal(draft,cell)
+			play(15)
+			if draft.road.is_empty():
+				pick("road")
+				say("ТЕПЕРЬ ВЕДИ ТРОПУ ОТ ПОРТАЛА")
 			return true
-		"portal","base":
-			var row=clampi(int(cell.y),MapStore.TOP_ROW,MapStore.BOTTOM_ROW)
-			if draft[t]==row:return false
-			draft[t]=row
+		"base":
+			var issue=MapStore.base_issue(draft,cell)
+			if issue!="":return refuse(issue)
+			if draft.base==cell:return false
+			MapStore.place_base(draft,cell)
 			play(15)
 			return true
-	if not MapStore.paintable(cell) or draft.road.has(cell):return null
-	if draft.decor.get(cell)==t:return false
-	draft.decor[cell]=t
-	play(15)
-	return true
+	return road_step(cell)
+
+# One cell of a road stroke. The stroke starts on the portal or the road, or next
+# to the portal or a road end; each next cell is linked to the one before.
+# Passing the portal starts a new exit from it.
+func road_step(cell):
+	if draft.portal==null:return refuse("СНАЧАЛА ПОСТАВЬ ПОРТАЛ")
+	var from=stroke.last if stroke!=null else null
+	if from!=null and (cell-from).length()!=1.0:from=null
+	if cell==draft.portal:
+		stroke.last=cell
+		return false
+	if from==null:
+		if draft.road.has(cell):
+			stroke.last=cell
+			return false
+		from=MapStore.anchor(draft,cell)
+		if from==null:
+			if not MapStore.road_cell(draft,cell):return refuse("ЗДЕСЬ ТРОПЫ БЫТЬ НЕ МОЖЕТ")
+			return refuse("ТРОПА РАСТЁТ ОТ ПОРТАЛА ИЛИ ОТ ДРУГОЙ ТРОПЫ")
+	var changed=MapStore.extend(draft,from,cell)
+	if changed==null:
+		stroke.last=null
+		return refuse("ЗДЕСЬ ТРОПЫ БЫТЬ НЕ МОЖЕТ")
+	stroke.last=cell
+	if changed:play(30)
+	return changed
 
 func editor_input(e):
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F11:

@@ -590,11 +590,12 @@ func reach(p,r,good):
 		var a=p+Vector2.from_angle(TAU*i/180)*r
 		dot(a,INK,3)
 		dot(a,c,2)
-	for j in range(0,int(b.path.get_baked_length()),4):
-		var z=b.path.sample_baked(j)
-		if p.distance_to(z)<=r:
-			dot(z,INK,6)
-			dot(z,c,4)
+	for line in b.paths:
+		for j in range(0,int(line.get_baked_length()),4):
+			var z=line.sample_baked(j)
+			if p.distance_to(z)<=r:
+				dot(z,INK,6)
+				dot(z,c,4)
 
 func hud():
 	status_bar()

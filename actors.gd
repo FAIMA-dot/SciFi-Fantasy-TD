@@ -226,7 +226,7 @@ func draw_structure(t,focus):
 				var farthest=-1.0
 				for candidate in b.units:
 					var s=candidate.s+Battle.SPEED[candidate.k]*0.21
-					if s>farthest and p.distance_to(b.path.sample_baked(s))<=Battle.RANGES[t.k][t.lv]:
+					if s>farthest and p.distance_to(b.route_of(candidate).sample_baked(s))<=Battle.RANGES[t.k][t.lv]:
 						u=candidate
 						farthest=s
 			if u!=null:
@@ -323,18 +323,19 @@ const LAND_OFFSETS=[-27,0,27,-10,36,-36,18,-19,8]
 const LAND_SIDES=[5,-4,3,-8,-5,-2,8,0,5]
 const ROCK_SIZES=[4,3,3,4,2,3,3,4,2]
 
-func landing(s,i):
-	var distance=clampf(s+LAND_OFFSETS[i],0,b.path.get_baked_length())
-	var center=b.path.sample_baked(distance)
-	var tangent=b.path.sample_baked(distance+1)-b.path.sample_baked(maxf(0,distance-1))
+func landing(s,i,route=0):
+	var line=b.paths[route]
+	var distance=clampf(s+LAND_OFFSETS[i],0,line.get_baked_length())
+	var center=line.sample_baked(distance)
+	var tangent=line.sample_baked(distance+1)-line.sample_baked(maxf(0,distance-1))
 	return (center+tangent.normalized().orthogonal()*LAND_SIDES[i]).round()
 
 const COBALT=Color("1744d7")
 const BLUE=Color("008dff")
 const SKY=Color("44ddff")
 
-func resting_stone(s,i,charge_level):
-	var p=landing(s,i)
+func resting_stone(s,i,charge_level,route=0):
+	var p=landing(s,i,route)
 	var r=ROCK_SIZES[i]
 	bar(p+Vector2(0,2),r*2+3,2,SHALE)
 	stone(p,r,i)
@@ -351,16 +352,16 @@ func draw_rubble(zone):
 	if progress>0.62:
 		glow(zone.point,0)
 	for i in 9:
-		resting_stone(zone.s,i,progress)
+		resting_stone(zone.s,i,progress,zone.get("r",0))
 
 func draw_blast_shards(f):
 	var t=clampf(1.0-f.ttl/Battle.FLASH_TIME,0,1)
 	for i in 9:
-		var p=landing(f.s,i)
+		var p=landing(f.s,i,f.get("r",0))
 		var r=ROCK_SIZES[i]
 		var d=t-0.026*(i%3)
 		if d<0:
-			resting_stone(f.s,i,0.9)
+			resting_stone(f.s,i,0.9,f.get("r",0))
 			continue
 		if d<0.42:
 			var w=roundi(r*(1.15-d*1.65))
@@ -394,7 +395,7 @@ func draw_landing(v):
 			segment(v.point+d*3,v.point+d*6,GOLD,1)
 	elif v.lv==1:
 		for i in v.hits*3:
-			resting_stone(v.s,i,0.0)
+			resting_stone(v.s,i,0.0,v.get("r",0))
 
 func draw_volley(v):
 	var age=v.time+0.000001
@@ -418,7 +419,7 @@ func draw_volley(v):
 		var base=v.origin+Vector2((-1 if i%2==0 else 1)*(17+i%4*3),8)
 		var from=v.origin+Vector2([-28,0,28,-19,37,-37,19,-9,9][i],[-19,-32,-19,-27,-16,-16,-27,-22,-22][i])
 		var dx=LAND_OFFSETS[i]
-		var land=landing(v.s,i)
+		var land=landing(v.s,i,v.get("r",0))
 		if age<start:
 			var offset=0.025*(i%3)
 			var lift=clampf((age-offset)/(Battle.LIFT-offset),0,1)

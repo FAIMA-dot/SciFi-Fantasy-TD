@@ -44,7 +44,12 @@ const LESSON_CELLS=[
 	[Vector2(13,4),Vector2(14,3),Vector2(14,4)]
 ]
 var road={}
+# Every route from the portal to the base. Built-in maps have one; a map from the
+# editor may split and join, and its enemies take the routes in turn.
+var paths=[]
+var lengths=[]
 var path = Curve2D.new()
+var turns={}
 var towers = []
 var units = []
 var effects = []
@@ -133,19 +138,23 @@ func wave_plan():
 func health_for(_index):
 	return HP
 
-func _init(lesson=true,route=CLEARING,blocked_cells=ROCKS):
+func _init(lesson=true,route=CLEARING,blocked_cells=ROCKS,more_routes=[],columns=Vector2i(2,17)):
 	tutorial = lesson
-	# A single integer route drives pathfinding, terrain and placement.
-	var points=route
-	var last=points[0]
-	for point in points:
-		var step=(point-last).sign()
-		while last!=point:
-			road[last]=true
-			last+=step
-		path.add_point(center(point))
-	road[last]=true
-	for x in range(2,18):
+	# Integer routes drive pathfinding, terrain and placement.
+	for points in [route]+more_routes:
+		var curve=Curve2D.new()
+		var last=points[0]
+		for point in points:
+			var step=(point-last).sign()
+			while last!=point:
+				road[last]=true
+				last+=step
+			curve.add_point(center(point))
+		road[last]=true
+		paths.append(curve)
+		lengths.append(curve.get_baked_length())
+	path=paths[0]
+	for x in range(columns.x,columns.y+1):
 		for y in range(1,7):
 			var key=Vector2(x,y)
 			var p=center(key)
@@ -162,13 +171,34 @@ static func pivot(p,span):
 func covered(p,radius):
 	var key=Vector3i(int(p.x),int(p.y),radius)
 	if not coverage_cache.has(key):
-		var run = 0
 		var best = 0
-		for s in range(0,int(path.get_baked_length()),5):
-			run = run+5 if p.distance_to(path.sample_baked(s)) <= radius else 0
-			best = maxi(best,run)
+		for curve in paths:
+			var run = 0
+			for s in range(0,int(curve.get_baked_length()),5):
+				run = run+5 if p.distance_to(curve.sample_baked(s)) <= radius else 0
+				best = maxi(best,run)
 		coverage_cache[key]=best
 	return coverage_cache[key]
+
+func route_of(u):
+	return paths[u.get("r",0)]
+
+# How far along its route a unit is, comparable between routes: the distance
+# still to walk, negated. With one route it is the walked distance itself.
+func progress(u):
+	return u.s if paths.size()==1 else u.s-lengths[u.get("r",0)]
+
+# Squads keep together: the first member of a group picks the next route of
+# its kind, the others follow it.
+func pick_route(k,member):
+	if paths.size()<2:return 0
+	if member==0 or not turns.has(k):turns[k]=turns.get(k,-1)+1
+	return turns[k]%paths.size()
+
+# Distance between two units along the road, or straight when their routes differ.
+func apart(a,z):
+	if a.get("r",0)==z.get("r",0):return absf(a.s-z.s)
+	return a.p.distance_to(z.p)
 
 static func center(key):
 	return key*32+Vector2(16,40)
@@ -318,7 +348,7 @@ func target(t):
 		var d=t.p.distance_to(u.p)
 		if d>RANGES[t.k][t.lv]:
 			continue
-		var score=[u.s,-u.s,u.hp,-d][t.mode]
+		var score=[progress(u),-progress(u),u.hp,-d][t.mode]
 		if score>high:
 			best=u
 			high=score
@@ -334,7 +364,7 @@ func fire(t,u):
 	if t.k==GOLEM:
 		# Only the lifting phase follows the target. A volley keeps its own
 		# level if the player upgrades or sells during the attack.
-		volleys.append({"origin":t.p,"entry":t.get("entry"),"aim":u,"point":u.p,"s":u.s,
+		volleys.append({"origin":t.p,"entry":t.get("entry"),"aim":u,"point":u.p,"s":u.s,"r":u.get("r",0),
 			"lv":t.lv,"time":0.0,"hits":0,"released":false})
 		sound.emit(16,t.p.x,0.0)
 		return
@@ -390,7 +420,7 @@ func tick_rubble(dt):
 		if zone.age+0.000001<SHARD_TIME:
 			continue
 		rubble.erase(zone)
-		effects.append({"k":8,"a":zone.point,"s":zone.s,"ttl":FLASH_TIME})
+		effects.append({"k":8,"a":zone.point,"s":zone.s,"r":zone.get("r",0),"ttl":FLASH_TIME})
 		sound.emit(19,zone.point.x,0.0)
 		if phase=="fight":
 			strike_area(zone.point,SHARD_DAMAGE,GOLEM,false,zone.get("entry"))
@@ -401,6 +431,7 @@ func tick_volleys(dt):
 		if v.aim!=null:
 			v.point=v.aim.p
 			v.s=v.aim.s
+			v.r=v.aim.get("r",0)
 			if v.time+0.000001>=LIFT:
 				# On a kill the original unit dictionary retains its last position.
 				v.aim=null
@@ -416,7 +447,7 @@ func tick_volleys(dt):
 			volleys.erase(v)
 			effects.append({"k":7,"a":v.point,"ttl":0.25})
 			if v.lv==1:
-				rubble.append({"point":v.point,"s":v.s,"age":0.0,"entry":v.get("entry")})
+				rubble.append({"point":v.point,"s":v.s,"r":v.get("r",0),"age":0.0,"entry":v.get("entry")})
 
 func burst(p,k):
 	effects.append({"k":k,"a":p,"ttl":0.6})
@@ -425,17 +456,18 @@ func burst(p,k):
 func march_position(u):
 	if u.k==2:
 		return u.p
-	var length=path.get_baked_length()
+	var line=route_of(u)
+	var length=line.get_baked_length()
 	var fade=clampf(minf(u.s,length-u.s)/24.0,0.0,1.0)
 	var slot=u.get("member",0)
 	var ahead=(1-slot)*(13.0 if u.k==0 else 2.0)
 	var distance=clampf(u.s+fade*ahead,0.0,length)
 	# Smooth the lateral shift at right-angle bends and at the portal.
-	var tangent=(path.sample_baked(minf(length,distance+16))-path.sample_baked(maxf(0,distance-16)))/32.0
-	u.draw_dir=(path.sample_baked(minf(length,distance+3))-path.sample_baked(distance)).normalized()
+	var tangent=(line.sample_baked(minf(length,distance+16))-line.sample_baked(maxf(0,distance-16)))/32.0
+	u.draw_dir=(line.sample_baked(minf(length,distance+3))-line.sample_baked(distance)).normalized()
 	var lane=([7,3,7][slot%3] if u.k==0 else -9)
 	u.lateral=tangent.orthogonal().normalized()
-	return path.sample_baked(distance)+tangent.orthogonal()*lane*fade
+	return line.sample_baked(distance)+tangent.orthogonal()*lane*fade
 
 # A slowed scout may be overtaken by the next one. Step around it on screen.
 func pass_scouts():
@@ -444,7 +476,7 @@ func pass_scouts():
 		if front.k==2:continue
 		for j in range(i+1,units.size()):
 			var back=units[j]
-			if back.k!=front.k or absf(front.s-back.s)>44.0:continue
+			if back.k!=front.k or apart(front,back)>44.0:continue
 			var d=front.draw_at.distance_to(back.draw_at)
 			if d>=19.0:continue
 			var strength=1.0-smoothstep(3.0,19.0,d)
@@ -462,11 +494,11 @@ func separate_mech(mech):
 	var closest=0.0
 	for u in units:
 		if u.k==0 and campaign:
-			var side_step=1.0-smoothstep(23.0,55.0,absf(mech.s-u.s))
+			var side_step=1.0-smoothstep(23.0,55.0,apart(mech,u))
 			u.draw_at+=u.lateral*side_step*12.0
 			continue
 		if u.k!=1:continue
-		var strength=1.0-smoothstep(12.0,46.0,absf(mech.s-u.s))
+		var strength=1.0-smoothstep(12.0,46.0,apart(mech,u))
 		u.draw_at-=u.lateral*strength*5.0
 		closest=maxf(closest,strength)
 	if closest>0.0:
@@ -496,7 +528,8 @@ func tick(dt):
 		effects.append({"k":5,"a":path.sample_baked(0),"ttl":0.60,"heavy":item[0]==2})
 		sound.emit([14,28,27][item[0]],48,0.0)
 		var hp=health_for(wave)[item[0]]
-		units.append({"member":item[2] if item.size()>2 else 0,"born":elapsed,"flash":0.0,"hit":0,"cloud":0.0,"dir":Vector2.RIGHT,"p":path.sample_baked(0),"s":0.0,"k":item[0],"hp":hp,"max_hp":hp,"slow":[0.0,0.0]})
+		var member=item[2] if item.size()>2 else 0
+		units.append({"r":pick_route(item[0],member),"member":member,"born":elapsed,"flash":0.0,"hit":0,"cloud":0.0,"dir":Vector2.RIGHT,"p":path.sample_baked(0),"s":0.0,"k":item[0],"hp":hp,"max_hp":hp,"slow":[0.0,0.0]})
 	for u in units.duplicate():
 		var factor=0.4 if u.slow[1]>0 else (0.6 if u.slow[0]>0 else 1.0)
 		for i in 2:
@@ -508,10 +541,11 @@ func tick(dt):
 		u.s+=dt*SPEED[u.k]*factor
 		if int(u.s/stride)>last_step:
 			sound.emit(10+u.k,u.p.x,0.0)
-		u.p=path.sample_baked(u.s)
+		var line=route_of(u)
+		u.p=line.sample_baked(u.s)
 		u.draw_at=march_position(u)
-		u.dir=(path.sample_baked(u.s+3)-u.p).normalized()
-		if u.s>=path.get_baked_length():
+		u.dir=(line.sample_baked(u.s+3)-u.p).normalized()
+		if u.s>=line.get_baked_length():
 			units.erase(u)
 			breaches+=1
 			lives=maxi(0,lives-BASE_DAMAGE[u.k])

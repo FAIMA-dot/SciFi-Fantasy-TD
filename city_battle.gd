@@ -43,8 +43,8 @@ func wave_plan():
 func health_for(_index):
 	return HEALTH
 
-func _init(lesson=true,route=CLEARING,blocked_cells=ROCKS):
-	super(lesson,route,blocked_cells)
+func _init(lesson=true,route=CLEARING,blocked_cells=ROCKS,more_routes=[],columns=Vector2i(2,17)):
+	super(lesson,route,blocked_cells,more_routes,columns)
 	spans=[Vector2i.ONE,Vector2i.ONE,Vector2i.ONE]
 	gold=CITY_GOLD
 	reinforcement=CITY_SUPPORT
@@ -143,7 +143,7 @@ func arrive(k,slot):
 	var spawn=path.sample_baked(0)
 	effects.append({"k":5,"a":spawn,"ttl":0.60,"heavy":k==2})
 	sound.emit([14,28,27,Placement.MONK_BELL][k],48,0.0)
-	units.append({"born":elapsed,"k":k,"p":spawn,"dir":Vector2.RIGHT,"s":0.0,"hp":health_for(wave)[k],"max_hp":health_for(wave)[k],
+	units.append({"r":pick_route(k,slot),"born":elapsed,"k":k,"p":spawn,"dir":Vector2.RIGHT,"s":0.0,"hp":health_for(wave)[k],"max_hp":health_for(wave)[k],
 		"member":slot,"sprite_w":[11,12,23,11][k],"sprite_h":[22,25,39,26][k],"flash":0.0,"hit":0,"cloud":0.0,"slow":[0.0,0.0],"immune":k in [1,2],"guard":false})
 
 func hit(u,amount,weapon,row=null):
@@ -173,7 +173,7 @@ func target(t):
 	for u in units:
 		var d=t.p.distance_to(u.p)
 		if d>reach[t.k][t.lv]:continue
-		var score=[u.s,-u.s,u.hp,-d][t.mode]
+		var score=[progress(u),-progress(u),u.hp,-d][t.mode]
 		if score>high:
 			best=u
 			high=score
@@ -214,7 +214,7 @@ func fire(t,u):
 			if t.lv==1:
 				for other in units:
 					if other==u or other.p.distance_to(t.p)>reach[2][t.lv]:continue
-					if t.facing.dot(other.p-t.p)<0 and (second==null or other.s>second.s):
+					if t.facing.dot(other.p-t.p)<0 and (second==null or progress(other)>progress(second)):
 						second=other
 			var salvo=[]
 			launch(t,u,-1 if t.lv else 0,salvo)
@@ -249,13 +249,14 @@ func move_unit(u,dt):
 	var stride=[13,15,17,15][u.k]
 	var old=int(u.s/stride)
 	u.s+=MARCH[u.k]*dt*(0.45 if slowed else 1.0)
-	u.p=path.sample_baked(u.s)
-	u.dir=(path.sample_baked(u.s+3)-u.p).normalized()
+	var line=route_of(u)
+	u.p=line.sample_baked(u.s)
+	u.dir=(line.sample_baked(u.s+3)-u.p).normalized()
 	if int(u.s/stride)>old:sound.emit(10+u.k,u.p.x,0.0)
-	var axis=(path.sample_baked(u.s+12)-path.sample_baked(maxf(0,u.s-12))).orthogonal()/24.0
+	var axis=(line.sample_baked(u.s+12)-line.sample_baked(maxf(0,u.s-12))).orthogonal()/24.0
 	u.lateral=axis.normalized()
 	u.draw_at=u.p+axis*[5.0,-7.0,0.0,1.0][u.k]
-	if u.s>=path.get_baked_length():
+	if u.s>=line.get_baked_length():
 		units.erase(u)
 		breaches+=1
 		lives=maxi(0,lives-CITY_DAMAGE[u.k])
@@ -275,7 +276,7 @@ func pass_siege():
 	var right=0.0
 	for u in units:
 		if u==boss:continue
-		var strength=1.0-smoothstep(15.0,54.0,absf(boss.s-u.s))
+		var strength=1.0-smoothstep(15.0,54.0,apart(boss,u))
 		if u.k==0:
 			left=maxf(left,strength)
 			u.draw_at+=u.lateral*strength*7
