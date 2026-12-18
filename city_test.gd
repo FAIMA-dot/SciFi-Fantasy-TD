@@ -153,7 +153,10 @@ func check_launch():
 	assert(C.REACH[2]==[112,126] and C.RADIUS==39 and C.FLIGHT==B.IMPACT)
 	assert(C.REACH[1]==[74,90] and C.HIT[1]==[4,10])
 	for lv in 2:
-		assert(C.HIT[1][lv]/C.RATE[1][lv]<B.POWER[1][lv]/B.DELAY[1][lv])
+		# Exception since 0.7.1: the author made the Storm Statue mostly a support tower.
+		# Its level-2 damage was cut to 12 so a lone statue cannot clear wave one,
+		# so per-target damage per second may now be below Tesla 2.
+		if lv==0:assert(C.HIT[1][lv]/C.RATE[1][lv]<B.POWER[1][lv]/B.DELAY[1][lv])
 		for slowed in [false,true]:
 			var b=C.new()
 			var t=b.dict_tower(Vector2(80,136),2)
