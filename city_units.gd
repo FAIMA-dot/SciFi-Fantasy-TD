@@ -337,6 +337,77 @@ func siege_walk(p,u):
 	stamp(siege[int(beat*2)%4],body)
 	oval(body+Vector2(0,4),2,2,ICE.lerp(SNOW,absf(sin(clock*3))))
 
+# A wandering monk of the forest: hooded robe, rope belt, a staff with a lamp.
+func monk(p,u,step,bob):
+	var x=roundi(p.x)
+	var y=roundi(p.y)+bob
+	var side=-1 if u.dir.x<-0.3 else 1
+	var robe=Color("9b5530")
+	var fold=Color("6e3420")
+	var lit=Color("cf8746")
+	var skin=Color("e9b48a")
+	for d in [-1,1]:
+		var foot=x+3*d+step*d
+		box(foot-2,y-2,4,3,NAVY)
+		box(foot-1,y-2,2,1,skin)
+	for i in 17:
+		var w=4+int(i/4.0)
+		box(x-w-1,y-18+i,2*w+3,1,NAVY)
+		box(x-w,y-18+i,2*w+1,1,robe)
+		if i>1:box(x-w+1,y-18+i,2,1,lit)
+	box(x+1,y-14,1,12,fold)
+	box(x-3,y-13,1,10,fold)
+	box(x-5,y-11,11,2,Color("e2c27a"))
+	box(x-side,y-10,1,4,Color("e2c27a"))
+	bevel(x-6,y-27,12,11,NAVY,3)
+	bevel(x-5,y-26,10,9,robe,3)
+	box(x-4,y-25,3,6,lit)
+	box(x-3,y-22,6,5,INK)
+	box(x-2,y-21,4,3,skin)
+	box(x-1,y-21,1,1,INK)
+	box(x+1,y-21,1,1,INK)
+	var staff=x+side*8
+	segment(Vector2(staff,y+1),Vector2(staff,y-30),NAVY,3)
+	segment(Vector2(staff,y+1),Vector2(staff,y-30),Color("a6693d"))
+	segment(Vector2(x+side*3,y-15),Vector2(staff,y-14),NAVY,4)
+	segment(Vector2(x+side*3,y-15),Vector2(staff,y-14),robe,2)
+	box(staff-1,y-15,3,3,skin)
+	var glow=0.5+0.5*sin(clock*4+u.get("born",0.0))
+	oval(Vector2(staff,y-32),3,3,NAVY)
+	oval(Vector2(staff,y-32),2,2,SUN.lerp(WHITE,glow))
+	if glow>0.7:
+		bar(Vector2(staff,y-32),1,7,WHITE)
+		bar(Vector2(staff,y-32),7,1,WHITE)
+
+# The monk's aura: a warm translucent disc of its true radius with a bright
+# rim and turning marks, and a warm ring at the feet of every unit it shields.
+var aura_disc=null
+func make_aura_disc():
+	var r=City.AURA
+	var small=Image.create(2*r+3,2*r+3,false,Image.FORMAT_RGBA8)
+	var c=Vector2(r+1,r+1)
+	for y in small.get_height():
+		for x in small.get_width():
+			var d=Vector2(x+0.5,y+0.5).distance_to(c+Vector2(0.5,0.5))
+			if d<=r-1.5:small.set_pixel(x,y,Color(SUN,0.09))
+			elif d<=r+0.5:small.set_pixel(x,y,Color(SUN,0.55))
+	small.resize(small.get_width()*2,small.get_height()*2,Image.INTERPOLATE_NEAREST)
+	aura_disc=small
+
+func ground_marks():
+	if not city:return
+	if aura_disc==null:make_aura_disc()
+	var size=aura_disc.get_size()
+	for u in b.units:
+		var p=u.get("draw_at",u.p)
+		if u.k==b.MONK:
+			frame.blend_rect(aura_disc,Rect2i(Vector2i.ZERO,size),Vector2i((p*2).round())-size/2)
+			for j in 6:
+				var a=clock*0.8+j*TAU/6.0
+				bar((p+Vector2(cos(a),sin(a))*b.AURA).round(),3,3,WHITE if j==0 else SUN)
+		elif u.get("guard",false):
+			ring(p+Vector2(0,1),[9,11,19][u.k]+2,SUN,1,0.35)
+
 func enemy(u,age=-1.0):
 	if not city:
 		super.enemy(u,age)
@@ -349,10 +420,10 @@ func enemy(u,age=-1.0):
 			var s=p+Vector2.from_angle(TAU*j/12)*(5+age*22)-Vector2(0,10+age*11)
 			bar(s,3-int(age*4),3-int(age*4),GOLD if j%3==0 else MINT)
 		return
-	var phase0=int(u.s/[5.0,6.0,8.0][u.k])%4
+	var phase0=int(u.s/[5.0,6.0,8.0,5.0][u.k])%4
 	var step=[0,1,0,-1][phase0]
 	var bob=phase0%2
-	oval(p+Vector2(0,1),[9,11,19][u.k],3,DEEP)
+	oval(p+Vector2(0,1),[9,11,19,9][u.k],3,DEEP)
 	if u.cloud>0:bar(p,15,2,ICE)
 	if since<0.2:
 		p.x-=roundi(6*(1.0-smoothstep(0,0.2,since)))
@@ -360,6 +431,7 @@ func enemy(u,age=-1.0):
 		0:elf_unit(p,u,step,bob)
 		1:knight(p,u,step,bob)
 		2:siege_walk(p,u)
+		3:monk(p,u,step,bob)
 	if u.flash>0:
 		var z=p-Vector2(0,20 if u.k==2 else 10)
 		for d in 4:

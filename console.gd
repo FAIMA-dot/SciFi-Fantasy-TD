@@ -162,7 +162,8 @@ func wave_tile():
 	var label="СЛЕДУЮЩАЯ ВОЛНА  %d  >"%(next+1) if next!=b.wave else "СОСТАВ ВОЛНЫ  %d  >"%(b.wave+1)
 	text(547,291,label if not finished else "СОСТАВ ВОЛНЫ",accent(),true)
 	if next!=b.wave:counts=b.wave_plan()[next]
-	text(547,307,("ЛУЧН. %d  РЫЦ. %d  ГОЛЕМ %d" if city else "ПЕХОТА %d  ПАУКИ %d  МЕХ %d")%counts,WHITE,true)
+	var lineup="ЛУЧ %d  РЫЦ %d  ГОЛ %d  МОН %d" if counts.size()>3 else ("ЛУЧН. %d  РЫЦ. %d  ГОЛЕМ %d" if city else "ПЕХОТА %d  ПАУКИ %d  МЕХ %d")
+	text(547,307,lineup%counts,WHITE,true)
 	if b.ready_wave():
 		var label_start="НАЧАТЬ ВОЛНУ  >"
 		if not b.tutorial and b.wave>0:
@@ -173,7 +174,7 @@ func wave_tile():
 		if running:
 			var pending_count=b.units.size()+b.pending.size()
 			var wave_counts=b.wave_plan()[b.wave]
-			var total=wave_counts[0]+wave_counts[1]+wave_counts[2]
+			var total=wave_counts.reduce(func(a,n):return a+n,0)
 			text(547,333,"ОСТАЛОСЬ ВРАГОВ   %d / %d"%[pending_count,total],GOLD,true)
 			box(465,346,163,3,SHADE)
 			box(465,346,roundi(163.0*(1-float(pending_count)/total)),3,accent())
@@ -202,6 +203,7 @@ func dossier_actor(k,p):
 			0:elf_unit(p,u,0,0)
 			1:knight(p,u,0,0)
 			2:siege_walk(p,u)
+			3:monk(p,u,0,0)
 	else:
 		part(poses[0],Rect2i(0,k*72,72,72),p-Vector2(18,33))
 
@@ -212,23 +214,32 @@ func dossier():
 	for j in b.wave_plan().size():
 		button(102+stride*j,68,stride-5,23,"ВОЛНА %d"%(j+1)+("  •" if b.wave==j else ""),"wave"+str(j),true,scouting==j)
 	var counts=b.wave_plan()[scouting]
-	var names=["ЛУЧНИЦА","РЫЦАРЬ","ГОЛЕМ"] if city else ["СОЛДАТ","ПАУК","МЕХА"]
-	var traits=["ВЫХОДИТ В ТРОЙКЕ","ИММУНИТЕТ К ЗАМЕДЛЕНИЮ","ИММУНИТЕТ К ЗАМЕДЛЕНИЮ"] if city else ["БРОНЯ СМЯГЧАЕТ УДАР КАМНЕЙ","БЫСТРО БЕЖИТ В СТАЕ","ТЯЖЁЛАЯ МАШИНА"]
+	var names=["ЛУЧНИЦА","РЫЦАРЬ","ГОЛЕМ","МОНАХ"] if city else ["СОЛДАТ","ПАУК","МЕХА"]
+	var traits=["ВЫХОДИТ В ТРОЙКЕ","ИММУНИТЕТ К ЗАМЕДЛЕНИЮ","ИММУНИТЕТ К ЗАМЕДЛЕНИЮ","АУРА ВДВОЕ СНИЖАЕТ УРОН ПО СОСЕДЯМ"] if city else ["БРОНЯ СМЯГЧАЕТ УДАР КАМНЕЙ","БЫСТРО БЕЖИТ В СТАЕ","ТЯЖЁЛАЯ МАШИНА"]
 	var columns=[230,304,370,434,505]
 	for j in 5:text(columns[j],101,["ЧИСЛО","ЗДОРОВЬЕ","СКОРОСТЬ","ЭНЕРГОН" if city else "ЗОЛОТО","ПРОРЫВ"][j],DIM,true)
-	for k in 3:
-		var y=114+53*k
+	# A chapter with monks needs a fourth, so all rows get shorter.
+	var kinds=counts.size()
+	var row=53 if kinds==3 else 41
+	var lift=0 if kinds==3 else 5
+	for k in kinds:
+		var y=114+row*k-lift
 		var on=counts[k]>0
-		tile(102,y,436,49,PLATE if on else Color("151f36"),EDGE if on else Color("2a3b56"))
-		dossier_actor(k,Vector2(130,y+([34,36,43] if city else [35,31,38])[k]))
-		text(160,y+11,names[k],WHITE if on else DIM)
+		tile(102,y,436,row-4,PLATE if on else Color("151f36"),EDGE if on else Color("2a3b56"))
+		var feet=([34,36,43,36] if city else [35,31,38])[k]-(0 if kinds==3 else [4,5,8,5][k])
+		dossier_actor(k,Vector2(130,y+feet))
+		var top=y+(11 if kinds==3 else 8)
+		var low=y+(29 if kinds==3 else 23)
+		text(160,top,names[k],WHITE if on else DIM)
 		var nums=[counts[k],b.health_for(scouting)[k],(City.MARCH if city else Battle.SPEED)[k],(b.rewards if city else b.loot)[k],(City.CITY_DAMAGE if city else Battle.BASE_DAMAGE)[k]]
-		for j in 5:text(columns[j],y+11,str(nums[j]) if on else "-",[accent(),WHITE,WHITE,currency_color(),CORAL][j] if on else EDGE,true)
+		for j in 5:text(columns[j],top,str(nums[j]) if on else "-",[accent(),WHITE,WHITE,currency_color(),CORAL][j] if on else EDGE,true)
 		if on:
-			var protected=(city and k!=0) or (not city and k==0)
-			if protected:shield(Vector2(166,y+33),not city)
-			text(180 if protected else 160,y+29,traits[k],DIM)
-		else:text(160,y+29,"В ЭТОЙ ВОЛНЕ НЕ ПОЯВИТСЯ",EDGE)
+			var protected=(city and k in [1,2]) or (not city and k==0)
+			if protected:shield(Vector2(166,low+4),not city)
+			if city and k==City.MONK:ring(Vector2(166,low+3),5,SUN)
+			var marked=protected or (city and k==City.MONK)
+			text(180 if marked else 160,low,traits[k],DIM)
+		else:text(160,low,"В ЭТОЙ ВОЛНЕ НЕ ПОЯВИТСЯ",EDGE)
 	text(104,283,"ПРОРЫВ ПОКАЗЫВАЕТ, СКОЛЬКО ЖИЗНЕЙ",DIM)
 	text(104,296,"ОТНИМЕТ ОДИН ВРАГ. БОЙ ПРИОСТАНОВЛЕН.",DIM)
 	button(386,278,152,29,"ВЕРНУТЬСЯ","unscout",true,true)

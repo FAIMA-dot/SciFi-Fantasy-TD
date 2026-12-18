@@ -2,12 +2,15 @@ extends SceneTree
 # Sci-Fi chapter 1, "Neon Viaduct": map layout, wave plan and balance.
 const V=preload("res://viaduct.gd")
 const C=preload("res://city_battle.gd")
-# A three-star game found by the balance probe (random sensible plans).
-# Build k at cell, or upgrade tower by index. Each step waits until it is
-# affordable. Waves start as soon as the next step is unaffordable.
-const PLAN=[["b",0,Vector2(336,136)],["b",2,Vector2(304,136)],["b",0,Vector2(208,104)],["u",2],
-	["b",1,Vector2(336,168)],["b",0,Vector2(304,168)],["b",2,Vector2(176,104)],["b",0,Vector2(400,136)],
-	["u",4],["b",2,Vector2(240,104)],["u",7]]
+# A three-star game found by the balance probe with aim orders: every free
+# tower in range is pointed at a monk. Build k at cell, or upgrade tower by
+# index. Each step waits until it is affordable. Waves start as soon as the
+# next step is unaffordable. Without the aim orders the same plan loses lives.
+const PLAN=[["b", 0, Vector2(336.0,168.0)],["b", 0, Vector2(336.0,136.0)],["b", 1, Vector2(400.0,168.0)],["b", 0, Vector2(304.0,168.0)],
+	["u", 2],["b", 0, Vector2(304.0,136.0)],["u", 3],["u", 4],
+	["u", 0],["u", 1],["b", 0, Vector2(208.0,104.0)],["b", 0, Vector2(240.0,136.0)],
+	["b", 1, Vector2(400.0,136.0)],["u", 6],["u", 7],["u", 5],
+	["b", 2, Vector2(176.0,104.0)]]
 
 var g
 
@@ -95,42 +98,58 @@ func layout():
 
 func waves():
 	var b=V.new()
-	assert(V.FORCES.size()==5 and V.VITALS.size()==5 and V.DEPLOY.size()==5 and V.NOTES.size()==5)
+	assert(V.FORCES.size()==5 and V.DEPLOY.size()==5 and V.NOTES.size()==5)
 	for w in 5:
 		b.wave=w
-		var counts=[0,0,0]
+		var counts=[0,0,0,0]
 		for item in b.wave_schedule():counts[item[1]]+=1
 		assert(counts==V.FORCES[w])
-		# Golems only in waves 4 and 5, as on the Moon Crossing.
-		assert((counts[2]>0)==(w>=3))
+		# Golems in waves 4 and 5, as on the Moon Crossing; monks from wave 3.
+		assert((counts[2]>0)==(w>=3) and (counts[3]>0)==(w>=2))
 		for line in V.NOTES[w]:assert(line.length()<=27)
-	# Health grows from wave to wave.
-	for w in range(1,5):
-		for k in 3:assert(V.VITALS[w][k]>=V.VITALS[w-1][k])
-	# Units spawn with the chapter's health, not the free-play table.
+	# The chapter never changes enemy stats: every unit of the last wave
+	# spawns with the free-play health.
 	b=V.new()
 	b.wave=4
 	b.phase="prep"
 	b.start()
-	for i in 4000:
+	var seen={}
+	for i in 6000:
 		b.tick(V.STEP)
-		if b.units.any(func(u):return u.k==2):break
-	var golem=b.units.filter(func(u):return u.k==2)[0]
-	assert(golem.max_hp==V.VITALS[4][2] and golem.max_hp!=C.HEALTH[2])
+		for u in b.units:
+			assert(u.max_hp==C.HEALTH[u.k])
+			seen[u.k]=true
+		if b.pending.is_empty():break
+	assert(seen.size()==4)
 
 func balance():
 	var idle=V.new()
-	run(idle,[])
+	run(idle,[],false)
 	assert(idle.phase=="lost")
 	print("Undefended: lost in wave ",idle.wave+1)
 	var b=V.new()
-	run(b,PLAN)
-	print("Plan outcome ",b.phase," lives ",b.lives," kills ",b.kills," energon ",b.gold)
+	run(b,PLAN,true)
+	print("Plan with aim orders: ",b.phase," lives ",b.lives," kills ",b.kills," energon ",b.gold)
 	assert(b.phase=="won" and b.lives==10 and b.rating()==3)
+	var raw=V.new()
+	run(raw,PLAN,false)
+	print("Same plan without aim orders: ",raw.phase," lives ",raw.lives)
+	assert(raw.lives<10)
 
-func run(b,plan):
+# What an attentive player does: aim every free tower at a monk in its range.
+func aim_at_monks(b):
+	var monks=b.units.filter(func(u):return u.k==C.MONK)
+	if monks.is_empty():return
+	for t in b.towers:
+		if t.has("focus") or not b.can_focus(t.k):continue
+		for m in monks:
+			if t.p.distance_to(m.p)<=b.reach[t.k][t.lv]:
+				t.focus=m
+				break
+
+func run(b,plan,aim):
 	var next=0
-	for guard in 200000:
+	for guard in 400000:
 		if b.phase in ["won","lost"]:return
 		if next<plan.size():
 			var step=plan[next]
@@ -144,5 +163,6 @@ func run(b,plan):
 				next+=1
 				continue
 		if b.phase=="prep":b.start()
+		if aim:aim_at_monks(b)
 		b.tick(V.STEP)
 	assert(false,"Timeout")

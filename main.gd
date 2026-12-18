@@ -157,6 +157,7 @@ func begin_charge():
 	play(25,48)
 
 func clear_selection():
+	aiming=false
 	hover_anchor=null
 	choice=-1
 	selected=null
@@ -281,7 +282,9 @@ func _input(e):
 				var win=get_window()
 				win.mode=Window.MODE_WINDOWED if win.mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 			KEY_ESCAPE:
-				if not paused and (selected!=null or choice>=0):
+				if aiming:
+					aiming=false
+				elif not paused and (selected!=null or choice>=0):
 					clear_selection()
 				else:
 					action("pause")
@@ -291,10 +294,12 @@ func _input(e):
 			KEY_3: action("g")
 			KEY_ENTER: action("go")
 			KEY_U: action("up")
+			KEY_T: action("aim")
 	if e is InputEventMouseButton and e.pressed:
 		if e.button_index==MOUSE_BUTTON_RIGHT:
 			if settings_open: action("back")
 			elif choosing or briefing or chapters_open:action("return")
+			elif aiming: aiming=false
 			elif not menu: clear_selection()
 		elif e.button_index==MOUSE_BUTTON_LEFT:
 			click(e.position/2.0)
@@ -311,6 +316,13 @@ func click(pos):
 			action(btn[1])
 			return
 	if menu or paused or scouting>=0 or b.phase in ["won","lost"] or pos.y<24 or pos.y>=280:
+		return
+	if aiming:
+		var foe=enemy_at(pos)
+		if foe!=null and can_aim():
+			selected.focus=foe
+			play(15)
+		aiming=false
 		return
 	var p=cell(pos)
 	if choice>=0:
@@ -335,6 +347,7 @@ func action(id):
 		return
 	if id=="scout" and not menu and not paused and b.phase in ["prep","fight"]:
 		scouting=mini(b.wave_plan().size()-1,b.wave+int(b.phase=="fight"))
+		aiming=false
 		buttons.clear()
 		return
 	if menu and briefing:
@@ -412,6 +425,7 @@ func action(id):
 		return
 	if id=="pause":
 		paused=not paused
+		aiming=false
 		return
 	if paused:
 		return
@@ -444,6 +458,11 @@ func action(id):
 		"mode":
 			if selected!=null and not b.tutorial and not (city and selected.k==1):
 				selected.mode=(selected.mode+1)%4
+				selected.erase("focus")
+		"aim":
+			if can_aim() and not paused and b.phase in ["prep","fight"]:
+				aiming=not aiming
+				play(15)
 		"close": clear_selection()
 
 func render():
@@ -516,6 +535,7 @@ func render():
 	for t in b.towers:
 		charge(t)
 	badges()
+	aim_marks()
 	draw_loot()
 	buttons.clear()
 	hud()
@@ -622,7 +642,8 @@ func selection_panel():
 func tower_controls():
 	button(208,323,137,29,"ЦЕЛЬ / "+Battle.TARGETS[selected.mode],"mode",not b.tutorial)
 	button(350,288,100,29,"ПРОДАТЬ +%d"%b.refund(selected),"sell",not b.tutorial)
-	button(350,323,100,29,"ЗАКРЫТЬ","close")
+	if b.tutorial:button(350,323,100,29,"ЗАКРЫТЬ","close")
+	else:aim_controls()
 
 func overlay():
 	modal(178,80,284,211,accent())

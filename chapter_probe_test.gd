@@ -4,9 +4,12 @@ extends SceneTree
 # distribution. Compare a new chapter with an existing one of similar rank.
 #   godot --headless -s chapter_probe_test.gd -- crossing 1 25
 #   godot --headless -s chapter_probe_test.gd -- viaduct 1 25
-# Arguments: chapter script name, seed, number of games. Games with three
-# stars print their plan in the format of viaduct_test.gd PLAN.
+# Arguments: chapter script name, seed, number of games, and optionally
+# "aim": the bot then points its towers at monks like an attentive player.
+# Games with three stars print their plan in the format of viaduct_test.gd PLAN.
 const STEP=1.0/60
+# Lives lost in each wave, summed over all games.
+var wave_losses=[0,0,0,0,0,0,0,0]
 
 func sci(b):
 	return b.has_method("wave_schedule")
@@ -33,12 +36,13 @@ func sites(b):
 # Pick a step: build (40% turret/archer, 30% second, 30% third type) or,
 # with three towers or more, upgrade a random tower in 40% of cases.
 # A step waits until it is affordable. A wave starts once the step is not.
-func play(b,rng):
+func play(b,rng,aim=false):
 	var where=sites(b)
 	var plan=[]
 	var intent=null
 	for guard in 400000:
 		if b.phase in ["won","lost"]:break
+		var before=[b.wave,b.lives]
 		if intent==null:
 			var plain=b.towers.filter(func(t):return t.lv==0)
 			if plain and b.towers.size()>=3 and rng.randf()<0.4:
@@ -69,14 +73,29 @@ func play(b,rng):
 		else:
 			intent=null
 		if b.phase=="prep":b.start()
+		if aim:point_at_monks(b)
 		b.tick(STEP)
+		wave_losses[before[0]]+=before[1]-b.lives
 	return plan
+
+# What an attentive player does: aim every free tower at a monk in its range.
+func point_at_monks(b):
+	var monks=b.units.filter(func(u):return u.k==3)
+	if monks.is_empty():return
+	for t in b.towers:
+		if t.has("focus") or not b.can_focus(t.k):continue
+		var r=b.reach[t.k][t.lv] if sci(b) else b.RANGES[t.k][t.lv]
+		for m in monks:
+			if t.p.distance_to(m.p)<=r:
+				t.focus=m
+				break
 
 func _initialize():
 	var args=OS.get_cmdline_user_args()
 	var chapter=args[0]
 	var seed0=int(args[1])
 	var count=int(args[2])
+	var aim=args.size()>3 and args[3]=="aim"
 	var stars=[0,0,0,0]
 	var lives=0
 	var lost_at=[]
@@ -84,10 +103,11 @@ func _initialize():
 		var rng=RandomNumberGenerator.new()
 		rng.seed=seed0*1000+i
 		var b=load("res://"+chapter+".gd").new()
-		var plan=play(b,rng)
+		var plan=play(b,rng,aim)
 		stars[b.rating()]+=1
 		lives+=b.lives
 		if b.phase=="lost":lost_at.append(b.wave+1)
 		if b.rating()==3:print("THREE STARS seed ",seed0*1000+i," plan ",plan)
-	print("RESULT ",chapter," stars 0-3 ",stars," average lives ",float(lives)/count," lost at waves ",lost_at)
+	print("WAVE LOSSES ",wave_losses.map(func(n):return snappedf(float(n)/count,0.01)))
+	print("RESULT ",chapter," aim" if aim else ""," stars 0-3 ",stars," average lives ",float(lives)/count," lost at waves ",lost_at)
 	quit()

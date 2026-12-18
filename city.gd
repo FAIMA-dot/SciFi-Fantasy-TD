@@ -15,6 +15,8 @@ var front=preload("res://front.gd").new()
 var buttons=[]
 var choice=-1
 var selected=null
+# The selected tower waits for a click on the enemy it must shoot first.
+var aiming=false
 var muted=false
 var mixer=preload("res://mixer.gd").new()
 var speed=1
@@ -46,6 +48,24 @@ func button(x,y,w,h,title,id,enabled=true,hot=false):
 	trim(x,y,w,h,MINT if hot and enabled else Color("537292"))
 	if title!="":
 		text(x+w/2,y+h/2-3,title,WHITE if enabled else DIM,true)
+
+# The aim order button: a crosshair the player recognises, then a close button.
+func aim_controls():
+	var can=can_aim()
+	button(350,323,64,29,"","aim",can,aiming)
+	var c=WHITE if can else DIM
+	crosshair(Vector2(360,337),c)
+	text(370,334,"ПРИЦЕЛ",c)
+	button(418,323,32,29,"×","close")
+
+func can_aim():
+	return selected!=null and not b.tutorial and b.can_focus(selected.k)
+
+func crosshair(p,c):
+	ring(p,4,c)
+	for d in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
+		segment(p+d*3,p+d*7,c)
+	box(p.x,p.y,1,1,c)
 
 func pick_focus(i):
 	if faction_focus!=i:
@@ -151,7 +171,7 @@ func city_select():
 		button(208,288,137,29,"УЛУЧШИТЬ  %d"%b.costs[k] if lv==0 else "МАКСИМУМ","up",b.can_upgrade(selected),true)
 		button(208,323,137,29,"ВСЕ В РАДИУСЕ" if k==1 else "ЦЕЛЬ / "+Battle.TARGETS[selected.mode],"mode",k!=1)
 		button(350,288,100,29,"ПРОДАТЬ +%d"%b.refund(selected),"sell")
-		button(350,323,100,29,"ЗАКРЫТЬ","close")
+		aim_controls()
 		return
 	button(212,287,140,25,"УЛУЧШИТЬ  %d"%b.costs[k] if lv==0 else "МАКСИМУМ","up",b.can_upgrade(selected),true)
 	button(357,287,94,25,"ЗАКРЫТЬ","close")

@@ -2,6 +2,9 @@ extends RefCounted
 # Simulation in viewport units, independent of rendering and wall time.
 const Placement=preload("res://placement_audio.gd")
 const STEP = 1.0/60
+# A new tower cannot fire while its construction animation plays.
+# Every tower of both factions uses this lock. The drawing uses the same time.
+const BUILD_LOCK = 0.76
 const GOLEM = 2
 const PRICES = [90,110,100]
 const UPGRADE = [150,150,180]
@@ -215,6 +218,7 @@ func build(p,k):
 	if not can_buy(k) or not allowed(p,k):
 		return
 	var tower=dict_tower(p,k)
+	tower.ready_at=visual_time+BUILD_LOCK
 	towers.append(tower)
 	record_purchase(tower,PRICES[k])
 	gold-=PRICES[k]
@@ -291,7 +295,23 @@ func wave_queue():
 	if counts[2]:queue.append([MECH_ARRIVAL,2,0])
 	return queue
 
+# The player can point a tower at one enemy. It fires at that enemy while it is
+# in range and falls back to its priority mode otherwise. The order ends when
+# the enemy dies or leaves the map.
+static func can_focus(_k):
+	return true
+
+func focus_target(t,reach_now):
+	var f=t.get("focus")
+	if f==null:return null
+	if not units.any(func(u):return is_same(u,f)):
+		t.erase("focus")
+		return null
+	return f if t.p.distance_to(f.p)<=reach_now else null
+
 func target(t):
+	var focused=focus_target(t,RANGES[t.k][t.lv])
+	if focused!=null:return focused
 	var best=null
 	var high=-INF
 	for u in units:
@@ -510,7 +530,7 @@ func tick(dt):
 		tick_volleys(dt)
 	for t in towers:
 		t.cd-=dt
-		if t.cd<=0.00000001:
+		if t.cd<=0.00000001 and visual_time>=t.get("ready_at",-INF):
 			var u=target(t)
 			if u!=null:
 				fire(t,u)

@@ -3,7 +3,7 @@ extends "res://city.gd"
 # A placement changes only the drawing. The normal tower fires from its own cell.
 func animate_build(t,focus):
 	var age=b.visual_time-t.get("placed_at",-10.0)
-	if age>=0.76:
+	if age>=Battle.BUILD_LOCK:
 		draw_structure(t,focus)
 		return
 	var p=t.p
@@ -272,6 +272,54 @@ func shield(p,armor):
 		segment(p+Vector2(1,-4),p-Vector2(2,0),WHITE,1.5)
 		bar(p,5,1,WHITE)
 		segment(p+Vector2(2,0),p+Vector2(-1,3),WHITE,1.5)
+
+# The enemy under the cursor, measured on its drawn body.
+func enemy_at(pos):
+	var best=null
+	var near=INF
+	for u in b.units:
+		var h=sprite_h(u)
+		var w=sprite_w(u)
+		var d=pos-(u.get("draw_at",u.p)-Vector2(0,h*0.5))
+		if absf(d.x)>w+5 or absf(d.y)>h*0.5+6:continue
+		if d.length()<near:
+			best=u
+			near=d.length()
+	return best
+
+# The same crosshair as on the aim button, around the enemy's body.
+func reticle(u,c):
+	var h=sprite_h(u)
+	var center=(u.get("draw_at",u.p)-Vector2(0,h*0.5)).round()
+	var r=maxi(sprite_w(u),roundi(h*0.5))+4+int(clock*4)%2
+	ring(center,r,INK,4)
+	ring(center,r,c,2)
+	for d in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
+		segment(center+d*(r-3),center+d*(r+5),INK,4)
+		segment(center+d*(r-3),center+d*(r+5),c,2)
+
+# Aim orders: a red reticle on every ordered enemy, a dotted line from the
+# selected tower, and, while the player is aiming, the hint and a white
+# reticle on the enemy under the cursor.
+func aim_marks():
+	var marked=[]
+	for t in b.towers:
+		var f=t.get("focus")
+		if f==null or not b.units.any(func(u):return is_same(u,f)):continue
+		if not marked.any(func(m):return is_same(m,f)):marked.append(f)
+		if t==selected:
+			var goal=f.get("draw_at",f.p)-Vector2(0,f.get("sprite_h",20)*0.5)
+			var steps=int(t.p.distance_to(goal)/8)
+			for i in range(1,steps):
+				dot(t.p.lerp(goal,float(i)/steps),INK,4)
+				dot(t.p.lerp(goal,float(i)/steps),CORAL,2)
+	for u in marked:reticle(u,CORAL)
+	if aiming:
+		var hover=enemy_at(get_local_mouse_position()/2.0)
+		if hover!=null:reticle(hover,WHITE)
+		box(150,27,340,14,INK)
+		trim(150,27,340,14,CORAL)
+		text(320,31,"ПРИЦЕЛ / ЛКМ ПО ВРАГУ, ПКМ - ОТМЕНА",GOLD,true)
 
 func badges():
 	for u in b.units:

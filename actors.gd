@@ -119,6 +119,18 @@ func enemy(u,age=-1.0):
 			if k>0 and dt<0.16:
 				oval(p-Vector2(0,7),int(dt*48)+2,int(dt*32)+2,GOLD)
 
+# Drawn body size. Units of the forest map have no size of their own.
+# (A default in get() is evaluated even when the key exists.)
+func sprite_w(u):
+	return u.sprite_w if u.has("sprite_w") else [9,10,14][u.k]
+
+func sprite_h(u):
+	return u.sprite_h if u.has("sprite_h") else [20,13,27][u.k]
+
+# Marks on the ground under every unit, such as a support aura.
+func ground_marks():
+	pass
+
 # Paint in order of foot height, including units overtaking around bends.
 var actor_rects=[]
 var health_rects=[]
@@ -130,13 +142,14 @@ func draw_march():
 		var pa=a.get("draw_at",a.p)
 		var pz=z.get("draw_at",z.p)
 		return pa.y<pz.y if pa.y!=pz.y else a.born<z.born)
+	ground_marks()
 	for u in sorted:
 		enemy(u)
 		var emergence=smoothstep(0,0.18,b.elapsed-u.get("born",-1.0))
 		var p=Vector2i(march_anchor(u,emergence).round())
 		var scale_factor=0.5+emergence*0.5
-		var w=ceili(u.get("sprite_w",[9,10,14][u.k])*scale_factor)
-		var h=ceili(u.get("sprite_h",[20,13,27][u.k])*scale_factor)
+		var w=ceili(sprite_w(u)*scale_factor)
+		var h=ceili(sprite_h(u)*scale_factor)
 		actor_rects.append(Rect2i(p.x-w,p.y-h,w*2,h+3))
 	for u in sorted:
 		if b.elapsed-u.get("born",-1.0)>0.14:
@@ -153,7 +166,7 @@ func free_meter(r):
 func health_meter(u):
 	var p=Vector2i(u.get("draw_at",u.p).round())
 	var w=19 if u.k==2 else 13
-	var h=u.get("sprite_h",[20,13,27][u.k])+2
+	var h=sprite_h(u)+2
 	var dir=u.get("draw_dir",u.dir)
 	var side=(1 if dir.y>0 else -1)*(-1 if u.k==1 else 1)
 	var above=Vector2i(0,-h-4)
@@ -168,7 +181,7 @@ func health_meter(u):
 		health_rects.append(r)
 		var a=r.position
 		box(a.x,a.y,w,3,INK)
-		box(a.x+1,a.y+1,ceili((w-2)*float(u.hp)/u.get("max_hp",Battle.HP[u.k])),1,RED)
+		box(a.x+1,a.y+1,ceili((w-2)*float(u.hp)/(u.max_hp if u.has("max_hp") else Battle.HP[u.k])),1,RED)
 		if u.cloud>0:
 			var mark=Rect2i(a.x+w/2-8,a.y-14,17,13)
 			if free_meter(mark):

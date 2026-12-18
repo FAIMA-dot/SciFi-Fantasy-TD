@@ -4,7 +4,7 @@ extends "res://battle.gd"
 const PRICING=[90,100,130]
 const CITY_GOLD=175
 const CITY_SUPPORT=135
-const CITY_DAMAGE=[1,2,3]
+const CITY_DAMAGE=[1,2,3,1]
 const COST=[120,120,120]
 const LABELS=[["ТУРЕЛЬ","ЩИТОВАЯ ТУРЕЛЬ"],["ТЕСЛА","ТЕСЛА 2"],["БУНКЕР","ДВОЙНОЙ БУНКЕР"]]
 const REACH=[[96,110],[74,90],[112,126]]
@@ -16,8 +16,14 @@ const COOL=[1.9,1.2]
 const RADIUS=39
 const FLIGHT=IMPACT
 const SNARE=1.0
-const MARCH=[46,32,19]
-const HEALTH=[48,135,1080]
+const MARCH=[46,32,19,19]
+const HEALTH=[48,135,1080,160]
+# Enemy kinds: archer, knight, golem, monk. A monk walks at the golem's pace
+# and shields every other unit within AURA of himself: such units take half
+# the damage. He does not shield himself, so an aimed tower breaks the aura.
+const MONK=3
+const AURA=52
+const AURA_GUARD=0.5
 const PAY=[15,30,80]
 const ROSTER=[[6,0,0],[12,3,0],[12,3,1]]
 # Both modes use the same combat tables. Only the lesson prescribes cells.
@@ -80,7 +86,9 @@ func dict_tower(p,k):
 
 func build(p,k):
 	if not can_buy(k) or not allowed(p,k):return
-	towers.append(dict_tower(p,k))
+	var tower=dict_tower(p,k)
+	tower.ready_at=visual_time+BUILD_LOCK
+	towers.append(tower)
 	gold-=PRICING[k]
 	record_purchase(towers.back(),PRICING[k])
 	sound.emit(Placement.bank(true,k),p.x,0.0)
@@ -134,11 +142,12 @@ func start():
 func arrive(k,slot):
 	var spawn=path.sample_baked(0)
 	effects.append({"k":5,"a":spawn,"ttl":0.60,"heavy":k==2})
-	sound.emit([14,28,27][k],48,0.0)
+	sound.emit([14,28,27,28][k],48,0.0)
 	units.append({"born":elapsed,"k":k,"p":spawn,"dir":Vector2.RIGHT,"s":0.0,"hp":health_for(wave)[k],"max_hp":health_for(wave)[k],
-		"member":slot,"sprite_w":[11,12,23][k],"sprite_h":[22,25,39][k],"flash":0.0,"hit":0,"cloud":0.0,"slow":[0.0,0.0],"immune":k!=0})
+		"member":slot,"sprite_w":[11,12,23,11][k],"sprite_h":[22,25,39,26][k],"flash":0.0,"hit":0,"cloud":0.0,"slow":[0.0,0.0],"immune":k in [1,2],"guard":false})
 
 func hit(u,amount,weapon,row=null):
+	if u.get("guard",false):amount=maxi(1,roundi(amount*(1.0-AURA_GUARD)))
 	record_hit(row,u.hp,amount)
 	u.hp-=amount
 	u.flash=0.085
@@ -146,12 +155,19 @@ func hit(u,amount,weapon,row=null):
 	if u.hp>0:return
 	gold+=rewards[u.k]
 	kills+=1
-	sound.emit([31,5,32][u.k],u.p.x,0.06)
+	sound.emit([31,5,32,5][u.k],u.p.x,0.06)
 	units.erase(u)
 	effects.append({"k":3,"u":u,"ttl":4.0})
 	effects.append({"k":2,"a":u.get("draw_at",u.p)-Vector2(0,10),"ttl":1.1,"value":rewards[u.k]})
 
+# Tesla strikes everyone in its radius, so it has no single target to point.
+static func can_focus(k):
+	return k!=1
+
 func target(t):
+	if can_focus(t.k):
+		var focused=focus_target(t,reach[t.k][t.lv])
+		if focused!=null:return focused
 	var best=null
 	var high=-INF
 	for u in units:
@@ -230,7 +246,7 @@ func move_unit(u,dt):
 	u.slow[1]=maxf(u.slow[1]-dt,0.0) if not u.immune else 0.0
 	u.cloud=u.slow[1]
 	u.flash=maxf(u.flash-dt,0.0)
-	var stride=[13,15,17][u.k]
+	var stride=[13,15,17,15][u.k]
 	var old=int(u.s/stride)
 	u.s+=MARCH[u.k]*dt*(0.45 if slowed else 1.0)
 	u.p=path.sample_baked(u.s)
@@ -238,7 +254,7 @@ func move_unit(u,dt):
 	if int(u.s/stride)>old:sound.emit(10+u.k,u.p.x,0.0)
 	var axis=(path.sample_baked(u.s+12)-path.sample_baked(maxf(0,u.s-12))).orthogonal()/24.0
 	u.lateral=axis.normalized()
-	u.draw_at=u.p+axis*[5.0,-7.0,0.0][u.k]
+	u.draw_at=u.p+axis*[5.0,-7.0,0.0,1.0][u.k]
 	if u.s>=path.get_baked_length():
 		units.erase(u)
 		breaches+=1
@@ -267,6 +283,15 @@ func pass_siege():
 			right=maxf(right,strength)
 			u.draw_at-=u.lateral*strength*6
 	boss.draw_at+=boss.lateral*(right-left)*7
+
+# Recomputed every tick, before any damage of the tick is dealt.
+func auras():
+	var monks=units.filter(func(u):return u.k==MONK)
+	for u in units:
+		u.guard=monks.any(func(m):return not is_same(m,u) and m.p.distance_to(u.p)<=AURA)
+
+func count(w,k):
+	return roster[w][k] if k<roster[w].size() else 0
 
 static func heat_ratio(t):
 	if t.cooling:return clampf(t.cd/COOL[t.lv],0.0,1.0)
@@ -297,10 +322,11 @@ func tick(dt):
 	if units.size()>1:
 		pass_scouts()
 		pass_siege()
+	auras()
 	projectiles(dt)
 	for t in towers:
 		t.cd-=dt
-		if t.cd>0.00000001:continue
+		if t.cd>0.00000001 or visual_time<t.get("ready_at",-INF):continue
 		if t.cooling:
 			t.cooling=false
 			t.shots=0.0
