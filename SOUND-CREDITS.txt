@@ -1,0 +1,46 @@
+Sci-Fi vs. Fantasy TD · Первый разлом · 0.6.3
+
+Музыка меню «Два берега» · 100 BPM
+Оригинальная композиция для флейты, арфы, струнных, валторн, синтезаторов и ударных.
+Акустические партии созданы с использованием FluidSynth и TimGM6mb (Tim Brechbill).
+
+Боевая тема «Стальной дозор» · 118 BPM
+Оригинальные партии для игры синтезированы во FluidSynth с помощью TimGM6mb (Tim Brechbill).
+Звуки меню и портала синтезированы для игры. Бесшовный фон леса подготовлен из исходной записи проекта.
+
+Боевая тема Сай-фай «Световой рубеж» · 120 BPM
+Оригинальная электронная композиция для игры, синтез звука и ударных.
+
+Голос лучницы
+AuraVoice (Nocturnal_Vanguard) — Female Hurt Grunts & Groans, CC0 1.0
+https://opengameart.org/content/female-hurt-grunts-groans
+Четыре фрагмента с изменённой высотой, реверберацией и синтезированным звоном.
+
+Эффекты голема
+
+В записях подъёма, броска, падения и взрыва использованы отрывки трёх звуковых наборов CC0 1.0. В звуке гибели осадного голема смешаны фрагменты тех же наборов с низким синтезированным тоном.
+Для игры изменены тембр, скорость и огибающие, добавлены синтезированные слои и короткие отражения.
+Каждое событие имеет четыре варианта. Звуки регулируются ползунком «Атаки».
+
+Установка башен обеих фракций
+Шесть отдельных эффектов. Обработанные удары дерева, камня и металла дополнены синтезированными звуками тетивы, грома, механизмов, электричества и гидравлики. Громкость регулирует ползунок «Интерфейс».
+Использованы звуки CC0 из перечисленных ниже наборов, в том числе bfh1_wood_hit_01, 03, bfh1_wood_falling_01, bfh1_metal_hit_02–06 и bfh1_metal_falling_01.
+
+rubberduck — 75 CC0 breaking, falling & hit SFX
+https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+bfh1_rock_breaking_01–03, bfh1_rock_falling_02–05, 08–09, bfh1_rock_hit_01
+
+TheMightyGlider — Breaking rock
+https://opengameart.org/content/breaking-rock
+rock_break_0.ogg
+Исходная запись SoundCollectah
+https://freesound.org/people/SoundCollectah/sounds/109360/
+
+bonebrah — Stone door
+https://opengameart.org/content/stone-door
+stone_door.ogg
+
+CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+
+0.6.4 • resist.wav — original synthesized two-note shield sound for First Rift.

@@ -1,0 +1,12 @@
+# Кэш Godot 4 (пересоздаётся при открытии проекта)
+.godot/
+
+# Готовые сборки и архивы
+*.exe
+*.pck
+*.zip
+build/
+export/
+
+# Локальные настройки Claude Code
+.claude/settings.local.json
