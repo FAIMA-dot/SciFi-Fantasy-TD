@@ -1,6 +1,6 @@
 extends RefCounted
 
-const KEYS=["lesson","free","campaign","options","exit"]
+const KEYS=["lesson","free","campaign","editor","options","exit"]
 const WIDTH=208
 var clock=0.0
 var focus=0
@@ -47,8 +47,9 @@ func enter():
 	step=-1
 	last_mouse=Vector2(-500,-500)
 
+# Six tabs under the logo: the logo sits 8 px higher than with five.
 func row_y(i):
-	return 160+39*i+roundi(12*(1-smoothstep(0,0.36,clock-0.07*i)))
+	return 142+36*i+roundi(12*(1-smoothstep(0,0.36,clock-0.07*i)))
 
 func hover(g,i):
 	if i!=focus and pressed<0:
@@ -61,8 +62,8 @@ func choose(g,i):
 	focus=i
 	wait=0.115
 	g.play(21)
-	if i<3: g.play(29)
-	if i==3: g.play(22)
+	if i<4: g.play(29)
+	if i==4: g.play(22)
 
 func advance(g,delta):
 	clock+=delta
@@ -73,7 +74,7 @@ func advance(g,delta):
 			pressed=-1
 			g.enter_mode(id)
 			return
-	if g.settings_open or g.choosing or g.briefing or g.chapters_open: return
+	if g.settings_open or g.choosing or g.briefing or g.chapters_open or g.library: return
 	var foot=floori(clock*2.5)
 	if step!=foot:
 		step=foot
@@ -135,7 +136,7 @@ func draw(g):
 	for pair in [[left[f],0],[right[f],416]]:
 		dst.blend_rect(pair[0],Rect2i(0,0,448,448),Vector2i(2*pair[1],224))
 	draw_squad(g)
-	var dy=roundi(-29*(1-smoothstep(0,0.43,clock))+sin(clock*1.96)*1.6)
+	var dy=roundi(-29*(1-smoothstep(0,0.43,clock))+sin(clock*1.96)*1.6)-8
 	dst.blit_rect_mask(logo,logo,Rect2i(0,0,1280,312),Vector2i(0,2*dy))
 	for i in 5:
 		var a=fposmod(clock*1.25+i*0.42,3)
@@ -145,6 +146,9 @@ func draw(g):
 			g.bar(p,r*2+1,1,g.WHITE)
 			g.bar(p,1,r*2+1,g.WHITE)
 	g.buttons.clear()
+	if g.library:
+		g.map_library()
+		return
 	if g.chapters_open:
 		g.chapter_list()
 		return
@@ -160,38 +164,47 @@ func draw(g):
 	for i in KEYS.size():
 		var y=row_y(i)
 		var state=2 if pressed==i else (1 if i==focus else 0)
-		var img=tabs[3*[0,1,0,2,3][i]+state]
+		var img=tabs[3*[0,1,0,0,2,3][i]+state]
 		dst.blit_rect_mask(img,img,Rect2i(0,0,416,80),Vector2i(432,(y-3)*2))
-		if i==2:campaign_tab(g,img,y-3,state)
+		if i==2:label_tab(g,img,y-3,state,"КАМПАНИЯ",false)
+		if i==3:label_tab(g,img,y-3,state,"РЕДАКТОР",true)
 		g.buttons.append([Rect2(220,y,200,34),KEYS[i]])
 		if i==focus:
 			for d in [-1,1]:
 				var x=320+d*(109+roundi(2*sin(clock*7)))
 				for j in 7:
 					g.box(x+d*j,y+15-j,1,2*j+1,g.GOLD if j>0 else g.INK)
-	if pressed in [0,1,2]:
+	if pressed in [0,1,2,3]:
 		var k=1-wait/0.115
 		for i in 18:
 			var p=Vector2(320,row_y(pressed)+15)+Vector2.from_angle(i*TAU/18)*Vector2(130,40)*k
 			g.dot(p,g.GOLD if p.x>320 else g.ICE,2)
 
 # Use the same frame, palette, letter height and three button states as the atlas.
-func campaign_tab(g,img,y,state):
+# The campaign shows crossed swords, the editor a map sheet with a pencil.
+func label_tab(g,img,y,state,word,editor):
 	for j in range(8,31):
 		g.box(238,y+j,164,1,img.get_pixel(90,2*j))
 	var lit=[Color("98c3ee"),g.GOLD,Color("ffc746")][state]
 	var face=[Color("dce8ff"),g.WHITE,Color("fffbe1")][state]
 	var edge=[Color("122041"),Color("073433"),Color("795637")][state]
 	var off=2 if state==2 else 0
-	for side in [-1,1]:
-		var a=Vector2(248+side*7,y+11+off)
-		var z=Vector2(248-side*6,y+24+off)
-		g.segment(a,z,lit,2)
-		g.segment(z+Vector2(side*3,-5),z+Vector2(side*5,-3),lit,2)
-		g.dot(a,face,2)
+	if editor:
+		g.trim(240,y+11+off,17,14,lit)
+		for j in 3:g.box(243+4*j,y+14+off,1,8,lit.darkened(0.35))
+		for j in 2:g.box(241,y+16+4*j+off,15,1,lit.darkened(0.35))
+		g.segment(Vector2(262,y+9+off),Vector2(252,y+19+off),face,2)
+		g.dot(Vector2(250,y+21+off),lit,2)
+	else:
+		for side in [-1,1]:
+			var a=Vector2(248+side*7,y+11+off)
+			var z=Vector2(248-side*6,y+24+off)
+			g.segment(a,z,lit,2)
+			g.segment(z+Vector2(side*3,-5),z+Vector2(side*5,-3),lit,2)
+			g.dot(a,face,2)
 	for layer in [1,0]:
 		var x=280
-		for ch in "КАМПАНИЯ":
+		for ch in word:
 			for row in 7:
 				var bits=g.GLYPHS[ch].substr(2*row,2).hex_to_int()
 				for col in 5:

@@ -291,7 +291,7 @@ func interface():
 	assert(g.choosing and g.menu)
 	key(g,KEY_ESCAPE)
 	g._process(0.9)
-	g.click(Vector2(320,222))
+	g.click(Vector2(320,195))
 	g._process(0.14)
 	assert(g.choosing and g.menu and not g.pick_lesson)
 	key(g,KEY_RIGHT)

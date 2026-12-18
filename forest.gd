@@ -9,7 +9,21 @@ var glows=[]
 var gate_opening=0.0
 var gates
 var cell_tint=Image.create(60,60,false,Image.FORMAT_RGBA8)
-var heart=Vector2(602,162)
+# Built-in maps keep the portal and the base on row 4. A map from the editor
+# can move each of them to any row; the art follows by these offsets.
+var custom_floor=null
+var stage_rows=null
+var heart:
+	get:return Vector2(602,162+base_shift())
+
+func portal_shift():
+	if stage_rows!=null:return (stage_rows[0]-4)*32.0
+	return b.path.get_point_position(0).y-168.0
+
+func base_shift():
+	if stage_rows!=null:return (stage_rows[1]-4)*32.0
+	return b.path.get_point_position(b.path.point_count-1).y-168.0
+
 func make_forest():
 	cell_tint.fill(Color("00443377"))
 	gates=preload("res://ui/rift.png").get_image()
@@ -36,11 +50,12 @@ func forest():
 		gate()
 		heart_light()
 		return
-	frame.blit_rect(floor_art,Rect2i(0,0,1280,720),Vector2i.ZERO)
+	var ground=custom_floor if b.get("map")!=null and custom_floor!=null else floor_art
+	frame.blit_rect(ground,Rect2i(0,0,1280,720),Vector2i.ZERO)
 	for y in [48,558]:
 		for x in range(2,1240,40):
 			var drift=roundi(1.2*sin(clock*2.3+x*0.025+y))
-			frame.blit_rect(floor_art,Rect2i(x+drift,y,40,14),Vector2i(x,y))
+			frame.blit_rect(ground,Rect2i(x+drift,y,40,14),Vector2i(x,y))
 	for i in 28:
 		var p=Vector2(fposmod(53*i+clock*9,640),fposmod(i*38+clock*5,260)+20+sin(clock+i)*6)
 		if i%3==0:
@@ -79,4 +94,4 @@ func gate_index():
 
 func gate():
 	var i=gate_index()
-	frame.blend_rect(gates,Rect2i((i%12)*160,(i/12)*160,160,160),Vector2i(0,228))
+	frame.blend_rect(gates,Rect2i((i%12)*160,(i/12)*160,160,160),Vector2i(0,228+roundi(2*portal_shift())))

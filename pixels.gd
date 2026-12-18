@@ -34,9 +34,12 @@ func init_art():
 		art.append(load("res://tile%d.png"%i).get_image())
 	screen=ImageTexture.create_from_image(frame)
 
+# A vertical offset for drawings with fixed coordinates, such as the reactor:
+# on an editor map the base can stand on any row. Zero everywhere else.
+var nudge=0.0
 func box(x,y,w,h,c):
 	if w>0 and h>0:
-		frame.fill_rect(Rect2i(roundi(2*x),roundi(2*y),int(2*w),int(2*h)),c)
+		frame.fill_rect(Rect2i(roundi(2*x),roundi(2*(y+nudge)),int(2*w),int(2*h)),c)
 
 func bar(p,w,h,c):
 	box(p.x-w/2.0,p.y-h/2.0,w,h,c)

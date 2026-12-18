@@ -64,7 +64,7 @@ func status_bar():
 		for j in [-1,1,0]:
 			oval(p+Vector2(j*3,-4+abs(j)*3),4,3,LEAF)
 			bar(p+Vector2(j*3,-5+abs(j)*3),5,2,MINT)
-	text(60,8,"КАМПАНИЯ" if b.campaign else ("ОБУЧЕНИЕ" if b.tutorial else "СВОБОДНАЯ"),accent(),true)
+	text(60,8,"КАМПАНИЯ" if b.campaign else ("СВОЯ КАРТА" if b.get("map")!=null else ("ОБУЧЕНИЕ" if b.tutorial else "СВОБОДНАЯ")),accent(),true)
 	tile(102,2,111,19)
 	heart_icon(Vector2(114,12))
 	text(125,6,("РЕАКТОР  " if city else "ДРЕВО    ")+"%d/10"%b.lives,CORAL if b.lives<=4 else WHITE)
@@ -276,6 +276,7 @@ func results():
 	modal(72,19,496,322,tint)
 	var title=("ГОРОД СПАСЁН" if city else "ДРЕВО СПАСЕНО") if won else ("РЕАКТОР РАЗРУШЕН" if city else "ДРЕВО ПАЛО")
 	if b.campaign:title=b.TITLE+"  /  "+("ПОБЕДА" if won else ("РЕАКТОР РАЗРУШЕН" if city else "ДРЕВО ПАЛО"))
+	elif b.get("map")!=null:title=b.map.name+"  /  "+("ПОБЕДА" if won else ("РЕАКТОР РАЗРУШЕН" if city else "ДРЕВО ПАЛО"))
 	text(320,31,title,tint,true)
 	var n=b.rating()
 	for i in 3:
@@ -338,6 +339,8 @@ func results():
 	button(88,294,141,31,"НАЧАТЬ ЗАНОВО","reset",true,not won)
 	if b.campaign:
 		button(236,294,168,31,"К КАМПАНИИ","chapter",true,won)
+	elif b.get("map")!=null:
+		button(236,294,168,31,"К РЕДАКТОРУ","to_editor",true,won)
 	else:
 		button(236,294,168,31,"СВОБОДНАЯ ИГРА" if b.tutorial else "ПРОЙТИ ОБУЧЕНИЕ","switch",true,won)
 	button(411,294,141,31,"ГЛАВНОЕ МЕНЮ","home")

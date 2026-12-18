@@ -354,9 +354,18 @@ func badges():
 # Recolour the existing blossom pixels only. The route and silhouettes stay intact.
 var seasons=[]
 var river_seasons=[]
+var custom_seasons=[]
 const CANOPY=Rect2i(1120,236,158,116)
+func canopy_at():
+	return CANOPY.position+Vector2i(0,roundi(2*base_shift()))
+
+func season_cache():
+	if b.campaign:return river_seasons
+	return custom_seasons if b.get("map")!=null else seasons
+
 func make_seasons():
-	var base=(river.floor_map if b.campaign else floor_art).get_region(CANOPY)
+	var source=river.floor_map if b.campaign else (custom_floor if b.get("map")!=null else floor_art)
+	var base=source.get_region(Rect2i(canopy_at(),CANOPY.size))
 	for n in range(1,5):
 		var img=base.duplicate()
 		for y in img.get_height():
@@ -368,24 +377,22 @@ func make_seasons():
 					img.set_pixel(x,y,c.lerp(dull,tone))
 				elif c.b>0.7 and c.g>0.6 and c.r<0.4 and x>60 and x<100 and y>75:
 					img.set_pixel(x,y,c.lerp(Color("94505c"),tone))
-		var cache=river_seasons if b.campaign else seasons
-		cache.append(img)
+		season_cache().append(img)
 
 func damage_scene():
 	if b.lives>=10:return
 	var tier=1 if b.lives>=8 else (2 if b.lives>=5 else (3 if b.lives>0 else 4))
 	if not city:
-		var cache=river_seasons if b.campaign else seasons
-		if cache.is_empty():make_seasons()
-		var img=cache[tier-1]
-		frame.blit_rect(img,Rect2i(Vector2i.ZERO,CANOPY.size),CANOPY.position)
+		if season_cache().is_empty():make_seasons()
+		var img=season_cache()[tier-1]
+		frame.blit_rect(img,Rect2i(Vector2i.ZERO,CANOPY.size),canopy_at())
 		if b.lives>0:glow(heart,1 if tier<3 else 2)
 		else:
 			for i in 7:
-				bar(Vector2(600,164+i),13-2*i,1,Color("643246"))
-			for x in [596,603]:bar(Vector2(x,163),6,3,Color("643246"))
-			segment(Vector2(601,162),Vector2(598,165),INK,2)
-			segment(Vector2(598,165),Vector2(601,168),INK,2)
+				bar(heart+Vector2(-2,2+i),13-2*i,1,Color("643246"))
+			for x in [-6,1]:bar(heart+Vector2(x,1),6,3,Color("643246"))
+			segment(heart+Vector2(-1,0),heart+Vector2(-4,3),INK,2)
+			segment(heart+Vector2(-4,3),heart+Vector2(-1,6),INK,2)
 		for j in 4+tier*2:
 			var f=fposmod(clock*(0.39+0.03*j)+0.28*j,1.0)
 			var q=heart+Vector2(23*sin(j*11)+7*sin(f*7+j),-24+51*f)
@@ -394,6 +401,7 @@ func damage_scene():
 		for j in tier*4:
 			bar(heart+Vector2(sin(j*21)*27,22+cos(j*17)*4),3,1,Color("bf603c"))
 	else:
+		nudge=base_shift()
 		var origin=Vector2(602,148)
 		var dim=Color("45314d")
 		var alarm=(SUN if tier<3 else CORAL).lerp(dim,0.23+0.17*sin(clock*6)) if b.lives else dim
@@ -419,3 +427,4 @@ func damage_scene():
 				var f=fposmod(clock*0.69+i/4.0,1.0)
 				var q=origin+Vector2(16+6*sin(i*2+f*5),-17-24*f)
 				oval(q,roundi(4+f*3),4,Color("434863") if i%2 else Color("66617a"))
+		nudge=0.0

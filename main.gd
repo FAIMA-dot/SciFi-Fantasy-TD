@@ -1,4 +1,4 @@
-extends "res://console.gd"
+extends "res://atelier.gd"
 var settings_open=false
 var paused=false
 var acc=0.0
@@ -90,6 +90,7 @@ func _ready():
 
 func _notification(what):
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and not closing and is_inside_tree():
+		if editing and unsaved:MapStore.save(draft)
 		closing=true
 		set_process(false)
 		set_process_input(false)
@@ -101,6 +102,7 @@ func _notification(what):
 func enter_mode(id):
 	buttons.clear()
 	match id:
+		"editor":open_library()
 		"lesson","free","campaign":
 			pick_lesson=id=="lesson"
 			pick_story=id=="campaign"
@@ -114,6 +116,11 @@ func enter_mode(id):
 			choosing=false
 			chapters_open=false
 			pick_story=false
+			library=false
+			editing=false
+			naming=false
+			waves_open=false
+			stroke=null
 			clear_selection()
 			settings_open=false
 			paused=false
@@ -125,7 +132,7 @@ func enter_mode(id):
 			front.enter()
 			play(21)
 
-func reset(lesson,sci=false,story=false):
+func reset(lesson,sci=false,story=false,map=null):
 	briefing=false
 	choosing=false
 	city=sci
@@ -136,9 +143,16 @@ func reset(lesson,sci=false,story=false):
 	mixer.waiting.clear()
 	mixer.scene_audio(true,city)
 	settings_open=false
-	if story:b=Viaduct.new() if city else Crossing.new()
+	if map!=null:b=CustomCity.new(map) if city else CustomBattle.new(map)
+	elif story:b=Viaduct.new() if city else Crossing.new()
 	else:b=City.new(lesson) if city else Battle.new(lesson)
 	if story and not city:river.build(self,b)
+	# A map from the editor gets its ground drawn anew for every battle.
+	if map!=null:
+		if city:city_maps.erase("custom")
+		else:
+			custom_floor=meadow.build(self,map)
+			custom_seasons.clear()
 	b.sound.connect(play)
 	gate_opening=0.0
 	b.wave_started.connect(begin_charge)
@@ -168,6 +182,11 @@ func reveal_builds():
 		tower.placed_at=minf(tower.placed_at,b.visual_time-1.0)
 
 func _process(delta):
+	if editing:
+		editor_frame(delta)
+		screen.update(frame)
+		queue_redraw()
+		return
 	if settings_open: panel_time+=delta
 	if menu:
 		front.advance(self,delta)
@@ -196,6 +215,7 @@ func _process(delta):
 			else:
 				portal_notice=-1
 			if b.campaign and b.phase=="won" and before=="fight":save_stars()
+			if b.get("map")!=null and b.phase=="won" and before=="fight":MapStore.record(b.map,b.rating())
 			if b.phase in ["won","lost"]:
 				finish_delay+=Battle.STEP
 			acc-=Battle.STEP
@@ -228,6 +248,9 @@ func slider_value(pos):
 
 func _input(e):
 	if closing: return
+	if editing:
+		editor_input(e)
+		return
 	if scouting>=0:
 		if e is InputEventKey and e.pressed and not e.echo:
 			match e.keycode:
@@ -254,6 +277,9 @@ func _input(e):
 				KEY_RIGHT,KEY_D:brief_focus=1
 				KEY_ENTER,KEY_KP_ENTER,KEY_SPACE:action("crossing" if brief_focus else "return")
 				KEY_ESCAPE:action("return")
+			return
+		if menu and library and e.keycode!=KEY_F11:
+			if e.keycode in [KEY_ESCAPE,KEY_BACKSPACE]:action("return")
 			return
 		if menu and chapters_open and e.keycode!=KEY_F11:
 			var rows=CHAPTERS[story_sci].size()+1
@@ -300,7 +326,7 @@ func _input(e):
 	if e is InputEventMouseButton and e.pressed:
 		if e.button_index==MOUSE_BUTTON_RIGHT:
 			if settings_open: action("back")
-			elif choosing or briefing or chapters_open:action("return")
+			elif choosing or briefing or chapters_open or library:action("return")
 			elif aiming: aiming=false
 			elif not menu: clear_selection()
 		elif e.button_index==MOUSE_BUTTON_LEFT:
@@ -351,6 +377,9 @@ func action(id):
 		scouting=mini(b.wave_plan().size()-1,b.wave+int(b.phase=="fight"))
 		aiming=false
 		buttons.clear()
+		return
+	if menu and library:
+		library_action(id)
 		return
 	if menu and briefing:
 		if id in ["crossing","return"]:
@@ -407,7 +436,12 @@ func action(id):
 		enter_mode("home")
 		return
 	if id=="reset":
-		reset(b.tutorial,city,b.campaign)
+		reset(b.tutorial,city,b.campaign,b.get("map"))
+		return
+	if id=="to_editor" and b.get("map")!=null:
+		var map=MapStore.load_map(b.map.id)
+		enter_mode("home")
+		open_editor(map if map!=null else b.map)
 		return
 	if id=="chapter":
 		var sci=city
@@ -654,6 +688,7 @@ func overlay():
 	button(209,140,222,30,"ПРОДОЛЖИТЬ","pause",true,true)
 	button(209,179,222,30,"НАЧАТЬ ЗАНОВО","reset")
 	if b.campaign:button(209,216,222,30,"К КАМПАНИИ","chapter")
+	elif b.get("map")!=null:button(209,216,222,30,"К РЕДАКТОРУ","to_editor")
 	else:button(209,216,222,30,"СВОБОДНАЯ ИГРА" if b.tutorial else "ПРОЙТИ ОБУЧЕНИЕ","switch")
 	button(209,252,222,28,"ГЛАВНОЕ МЕНЮ","home")
 
