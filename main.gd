@@ -25,8 +25,30 @@ func save_stars():
 	if cfg.save(STARS_PATH)!=OK:push_warning("Could not save campaign stars")
 
 
+# Until 0.7.0 the save folder name carried the version, e.g. "Sci-Fi vs. Fantasy TD 0.7.0".
+# Copy the newest old record and volume once, so they survive the move to a fixed folder.
+func migrate_saves():
+	var home=OS.get_user_data_dir()
+	var parent=home.get_base_dir()
+	var prefix=home.get_file()+" "
+	for file in [STARS_PATH.get_file(),mixer.PREFS.get_file()]:
+		var target=home.path_join(file)
+		if FileAccess.file_exists(target):continue
+		var source=""
+		var newest=-1
+		for dir in DirAccess.get_directories_at(parent):
+			var path=parent.path_join(dir).path_join(file)
+			if dir.begins_with(prefix) and FileAccess.file_exists(path) and FileAccess.get_modified_time(path)>newest:
+				newest=FileAccess.get_modified_time(path)
+				source=path
+		if source!="":
+			DirAccess.make_dir_recursive_absolute(home)
+			if DirAccess.copy_absolute(source,target)!=OK:push_warning("Could not migrate "+source)
+
 func _ready():
 	get_tree().auto_accept_quit=false
+	get_window().title="%s %s"%[ProjectSettings.get_setting("application/config/name"),ProjectSettings.get_setting("application/config/version")]
+	migrate_saves()
 	init_art()
 	load_stars()
 	init_poses()
