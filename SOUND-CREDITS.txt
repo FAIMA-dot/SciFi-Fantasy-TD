@@ -47,3 +47,6 @@ https://creativecommons.org/publicdomain/zero/1.0/
 
 Звуки монаха
 Колокол при выходе из портала и гул ауры синтезированы для игры (source_art/monk_sounds.py).
+
+Фон карт Сай-фай
+city_bed.wav (улицы, трафик, электросеть, неон, маглевы и ховеркары) синтезирован для игры (source_art/city_ambience.py).

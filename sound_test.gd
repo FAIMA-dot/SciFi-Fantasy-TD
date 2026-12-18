@@ -17,6 +17,12 @@ func run():
 	var drone=mix.MONK_HUM
 	assert(drone.loop_mode==AudioStreamWAV.LOOP_FORWARD and drone.loop_begin==0)
 	assert(drone.loop_end==roundi(drone.get_length()*drone.mix_rate) and drone.loop_end==192000)
+	# The Sci-Fi street bed is a 32 s stereo loop.
+	var street=mix.CITY_BED
+	assert(street.loop_mode==AudioStreamWAV.LOOP_FORWARD and street.loop_begin==0)
+	assert(street.stereo and street.loop_end==roundi(street.get_length()*street.mix_rate) and street.loop_end==1024000)
+	# The monk is heard on the environment slider: bell and drone at double the first mix.
+	assert(mix.groups[mix.Placement.MONK_BELL]==3 and mix.gains[mix.Placement.MONK_BELL]==0.60 and mix.HUM_GAIN==0.24)
 	mix.scene_audio(false)
 	assert(mix.layers[0].playing)
 	mix.scene_audio(true)
@@ -26,8 +32,11 @@ func run():
 	var count=mix.Placement.MONK_BELL+1
 	assert(mix.banks.size()==count)
 	assert(mix.layers[1].stream==mix.MUSIC_FIELD)
+	assert(mix.layers[2].stream==mix.banks[13][0])
 	mix.scene_audio(true,true)
 	assert(mix.layers[1].stream==mix.MUSIC_CITY)
+	# A Sci-Fi map has its own street ambience instead of the forest.
+	assert(mix.layers[2].stream==mix.CITY_BED and mix.layers[2].playing)
 	assert(mix.MUSIC_CITY.loop_mode==AudioStreamWAV.LOOP_FORWARD)
 	assert(mix.MUSIC_CITY.loop_begin==0 and mix.MUSIC_CITY.loop_end==1536000)
 	assert(mix.MUSIC_CITY.get_length()==48.0)
@@ -42,6 +51,7 @@ func run():
 	assert(mix.layers[0].stream==mix.MUSIC_MENU and mix.layers[0].playing)
 	mix.scene_audio(true)
 	assert(mix.layers[1].stream==mix.MUSIC_FIELD)
+	assert(mix.layers[2].stream==mix.banks[13][0] and mix.layers[2].playing)
 	for k in mix.banks.size():
 		if k in [31,32]:assert(mix.banks[k].size()==4 and mix.groups[k]==2)
 		if k in [16,17,18,19]: assert(mix.banks[k].size()==4 and mix.groups[k]==1)
@@ -79,5 +89,5 @@ func run():
 	assert(not mix.hum.playing and mix.hum_level==0.0)
 	mix.shutdown()
 	await create_timer(0.15).timeout
-	print("PASS four native loops, the monk drone, all ",count," sound banks, concurrency cap, delayed links and release")
+	print("PASS four native loops, forest and city beds, the monk drone, all ",count," sound banks, concurrency cap, delayed links and release")
 	quit()

@@ -288,15 +288,26 @@ func enemy_at(pos):
 	return best
 
 # The same crosshair as on the aim button, around the enemy's body.
+# Four thin corner brackets hug the enemy's sprite: they mark the target
+# without hiding it, and breathe by one pixel so the order reads as live.
 func reticle(u,c):
-	var h=sprite_h(u)
-	var center=(u.get("draw_at",u.p)-Vector2(0,h*0.5)).round()
-	var r=maxi(sprite_w(u),roundi(h*0.5))+4+int(clock*4)%2
-	ring(center,r,INK,4)
-	ring(center,r,c,2)
-	for d in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
-		segment(center+d*(r-3),center+d*(r+5),INK,4)
-		segment(center+d*(r-3),center+d*(r+5),c,2)
+	var w=sprite_w(u)
+	var at=Vector2(u.get("draw_at",u.p)).round()
+	var gap=2+int(clock*4)%2
+	var arm=3 if w<20 else 4
+	var left=at.x-ceili(w*0.5)-gap
+	var right=at.x+ceili(w*0.5)+gap-1
+	var top=at.y-sprite_h(u)-gap
+	var bottom=at.y+gap
+	var corners=[[left,top,1,1],[right,top,-1,1],[left,bottom,1,-1],[right,bottom,-1,-1]]
+	# The ink outline is half a pixel wide, so the bracket stays one pixel thin.
+	for pass_color in [INK,c]:
+		var o=0.5 if pass_color==INK else 0.0
+		for k in corners:
+			var hx=k[0] if k[2]>0 else k[0]-arm+1
+			var vy=k[1] if k[3]>0 else k[1]-arm+1
+			box(hx-o,k[1]-o,arm+2*o,1+2*o,pass_color)
+			box(k[0]-o,vy-o,1+2*o,arm+2*o,pass_color)
 
 # Aim orders: a red reticle on every ordered enemy, a dotted line from the
 # selected tower, and, while the player is aiming, the hint and a white
@@ -311,8 +322,8 @@ func aim_marks():
 			var goal=f.get("draw_at",f.p)-Vector2(0,f.get("sprite_h",20)*0.5)
 			var steps=int(t.p.distance_to(goal)/8)
 			for i in range(1,steps):
-				dot(t.p.lerp(goal,float(i)/steps),INK,4)
-				dot(t.p.lerp(goal,float(i)/steps),CORAL,2)
+				dot(t.p.lerp(goal,float(i)/steps),INK,2)
+				dot(t.p.lerp(goal,float(i)/steps),CORAL,1)
 	for u in marked:reticle(u,CORAL)
 	if aiming:
 		var hover=enemy_at(get_local_mouse_position()/2.0)

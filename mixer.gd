@@ -9,10 +9,13 @@ const PREFS="user://first_rift03.cfg"
 const MUSIC_MENU=preload("res://sounds/menu.wav")
 const MUSIC_FIELD=preload("res://sounds/field.wav")
 const MUSIC_CITY=preload("res://sounds/neon.wav")
+# Battle beds: the forest (bank 13) for Fantasy maps, the neon city for Sci-Fi:
+# street rumble, traffic, the power grid, neon signs, maglevs and hover cars.
+const CITY_BED=preload("res://sounds/city_bed.wav")
 # A quiet drone while a monk's aura is on the road. It pans to the monks and
 # fades in and out with them.
 const MONK_HUM=preload("res://sounds/monk_hum.wav")
-const HUM_GAIN=0.12
+const HUM_GAIN=0.24
 var hum=null
 var hum_level=0.0
 var hum_goal=0.0
@@ -52,7 +55,7 @@ func _ready():
 	assert(banks.size()==Placement.MONK_BELL)
 	banks.append([preload("res://sounds/monk_bell.wav")])
 	groups.append(3)
-	gains.append(0.30)
+	gains.append(0.60)
 	limits.append(2)
 	hum=AudioStreamPlayer2D.new()
 	hum.stream=MONK_HUM
@@ -73,6 +76,11 @@ func scene_audio(battle,sci=false):
 	layers[1].stop()
 	layers[1].stream=MUSIC_CITY if battle and sci else MUSIC_FIELD
 	layers[1].stream_paused=false
+	if battle:
+		var street=CITY_BED if sci else banks[13][0]
+		if layers[2].stream!=street:
+			layers[2].stop()
+			layers[2].stream=street
 	refresh()
 	var bed=layers[2 if battle else 0]
 	if not bed.playing:
