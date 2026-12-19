@@ -54,14 +54,16 @@ func init_poses():
 		left.flip_x()
 		mirrored.append(left)
 
-func cloud(p):
+# The storm cloud of a slowed enemy. A group that shares one cloud gets the
+# same drawing scaled up (s=1 is the cloud over a single health bar).
+func cloud(p,s=1.0):
 	for i in [-1,0,1]:
-		oval(p+Vector2(i*4,abs(i)*2),4,3,INK)
+		oval(p+Vector2(i*4,abs(i)*2)*s,roundi(4*s),roundi(3*s),INK)
 	for i in [-1,0,1]:
-		oval(p+Vector2(i*4,abs(i)*2-1),3,2,ICE if i==0 else Color("86a1d4"))
+		oval(p+Vector2(i*4,abs(i)*2-1)*s,roundi(3*s),roundi(2*s),ICE if i==0 else Color("86a1d4"))
 	var x=int(clock*24)%3-1
-	segment(p+Vector2(x,2),p+Vector2(-2,5),GOLD,2)
-	segment(p+Vector2(1,5),p+Vector2(-1,8),GOLD,2)
+	segment(p+Vector2(x,2)*s,p+Vector2(-2,5)*s,GOLD,roundi(2*s))
+	segment(p+Vector2(1,5)*s,p+Vector2(-1,8)*s,GOLD,roundi(2*s))
 
 # Distance on the path determines the exact stride in both views.
 # Kinds: soldier, spider, mech and the exo-soldier (row 3 of scouts.png).
@@ -114,7 +116,6 @@ func enemy(u,age=-1.0):
 		stamp(img,p-Vector2(0,15*w/72.0))
 	else:
 		frame.blit_rect_mask(sprite,sprite,region,anchor)
-	if not dead and u.cloud>0:frost(p,sprite_h(u))
 	if k==2 and not dead and since>=0.1 and since<0.5:
 		var progress=(since-0.1)/0.4
 		for i in 8:
@@ -135,17 +136,6 @@ func enemy(u,age=-1.0):
 			if k>0 and dt<0.16:
 				oval(p-Vector2(0,7),int(dt*48)+2,int(dt*32)+2,ICE if k==3 else GOLD)
 
-# A slowed enemy wears three turning ice sparks over its body. They are drawn
-# with the unit, so every slowed enemy shows them, even in a crowd where
-# there is no room for the cloud over its health bar.
-func frost(p,h):
-	for i in 3:
-		var a=clock*3.0+i*TAU/3.0
-		var q=(p+Vector2(cos(a)*7,-h*0.55+sin(a)*3)).round()
-		bar(q,3,1,ICE)
-		bar(q,1,3,ICE)
-		dot(q,WHITE)
-
 # Drawn body size. Units of the forest map have no size of their own.
 # (A default in get() is evaluated even when the key exists.)
 func sprite_w(u):
@@ -161,9 +151,11 @@ func ground_marks():
 # Paint in order of foot height, including units overtaking around bends.
 var actor_rects=[]
 var health_rects=[]
+var crowded=[]
 func draw_march():
 	actor_rects.clear()
 	health_rects.clear()
+	crowded.clear()
 	var sorted=b.units.duplicate()
 	sorted.sort_custom(func(a,z):
 		var pa=a.get("draw_at",a.p)
@@ -181,6 +173,31 @@ func draw_march():
 	for u in sorted:
 		if b.elapsed-u.get("born",-1.0)>0.14:
 			health_meter(u)
+	crowd_clouds()
+
+# Slowed enemies without room for their own cloud share one: neighbours
+# closer than 36 px form a group, and a bigger cloud hangs over its top.
+func crowd_clouds():
+	var groups=[]
+	for u in crowded:
+		var p=u.get("draw_at",u.p)
+		var joined=[]
+		for g in groups:
+			if g.any(func(o):return o.get("draw_at",o.p).distance_to(p)<36):joined.append(g)
+		var group=[u]
+		for g in joined:
+			group.append_array(g)
+			groups.erase(g)
+		groups.append(group)
+	for g in groups:
+		var x=0.0
+		var top=INF
+		for u in g:
+			var p=u.get("draw_at",u.p)
+			x+=p.x
+			top=minf(top,p.y-sprite_h(u))
+		var at=Vector2(roundi(x/g.size()),roundi(maxf(top-(12 if g.size()==1 else 18),30)))
+		cloud(at,1.0 if g.size()==1 else (1.5 if g.size()<4 else 2.0))
 
 func free_meter(r):
 	if r.position.y<25 or r.end.y>279: return false
@@ -203,6 +220,7 @@ func health_meter(u):
 	var vertical=absf(dir.y)>0.65
 	var positions=[near,above,below] if vertical else ([below,above,near] if u.k==1 else [above,below,near])
 	positions.append(Vector2i(-near.x,near.y))
+	if u.cloud>0:crowded.append(u)
 	for shift in positions:
 		var r=Rect2i(p+shift-Vector2i(w/2,0),Vector2i(w,3))
 		if not free_meter(r):continue
@@ -214,6 +232,7 @@ func health_meter(u):
 			var mark=Rect2i(a.x+w/2-8,a.y-14,17,13)
 			if free_meter(mark):
 				health_rects.append(mark)
+				crowded.erase(u)
 				cloud(Vector2(mark.position+Vector2i(8,4)))
 			else:
 				box(a.x+1,a.y+2,w-2,1,ICE)

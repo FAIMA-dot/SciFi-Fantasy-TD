@@ -439,7 +439,6 @@ func enemy(u,age=-1.0):
 		2:siege_walk(p,u)
 		3:monk(p,u,step,bob)
 	mirror=null
-	if u.cloud>0:frost(p,u.sprite_h)
 	if u.flash>0:
 		var z=p-Vector2(0,20 if u.k==2 else 10)
 		for d in 4:
