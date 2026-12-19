@@ -16,13 +16,18 @@ const BEFORE=[Vector2(1,1),Vector2(3,1),Vector2(3,6),Vector2(5,6),Vector2(5,3),V
 const AFTER=[Vector2(12,4),Vector2(14,4),Vector2(14,1),Vector2(16,1),Vector2(16,6),Vector2(18,6)]
 const UPPER_WAY=[Vector2(7,1),Vector2(12,1)]
 const LOWER_WAY=[Vector2(7,6),Vector2(12,6)]
-# The giant tree: trunk and roots on four columns by four rows, exactly in
-# the middle of the field.
-const GIANT=Rect2i(8,2,4,4)
+# The green island between the two ways, exactly in the middle of the field,
+# and the giant tree on it. Only the trunk takes cells: towers stand under
+# the crown beside the upper way and below the trunk beside the lower one.
+const ISLAND=Rect2i(8,2,4,4)
+const GIANT=Rect2i(8,3,4,2)
 # Cells under the giant's crown beside the upper way, under the portal and
 # under the Tree at the base.
 const SHADED=[Vector2(6,1),Vector2(13,1),Vector2(1,2),Vector2(17,5),Vector2(18,5),Vector2(17,7),Vector2(18,7)]
 const STUMPS=[Vector2(1,5),Vector2(9,7),Vector2(15,6),Vector2(18,2)]
+# Mossy stones along the top and bottom edges: the lower way has no cells
+# below it, so both ways are held from the island alone.
+const STONES=[Vector2(5,1),Vector2(17,1),Vector2(7,7),Vector2(8,7),Vector2(10,7),Vector2(11,7),Vector2(12,7)]
 # Soldiers, spiders, mechs and exo-soldiers. Enemies keep their base health in
 # every wave: the test is in their numbers, in the exo-soldiers from the second
 # wave on and in the two ways around the oak.
@@ -74,9 +79,15 @@ static func route(way):
 	return BEFORE+way+AFTER
 
 static func giant_cells():
+	return cells_of(GIANT)
+
+static func island_cells():
+	return cells_of(ISLAND)
+
+static func cells_of(area):
 	var cells=[]
-	for x in range(GIANT.position.x,GIANT.end.x):
-		for y in range(GIANT.position.y,GIANT.end.y):cells.append(Vector2(x,y))
+	for x in range(area.position.x,area.end.x):
+		for y in range(area.position.y,area.end.y):cells.append(Vector2(x,y))
 	return cells
 
 static func way_length(points):
@@ -85,7 +96,7 @@ static func way_length(points):
 	return total
 
 func _init():
-	super(false,route(UPPER_WAY),giant_cells()+SHADED+STUMPS,[route(LOWER_WAY)],Vector2i(1,18),Vector2i(1,7))
+	super(false,route(UPPER_WAY),giant_cells()+SHADED+STUMPS+STONES,[route(LOWER_WAY)],Vector2i(1,18),Vector2i(1,7))
 	campaign=true
 	gold=210
 	reinforcement=150

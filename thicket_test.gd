@@ -11,7 +11,7 @@ const V=preload("res://viaduct.gd")
 const PLAN=[["b", 0, Vector2(432.0,136.0)],["b", 0, Vector2(208.0,200.0)],["b", 1, Vector2(144.0,168.0)],["b", 0, Vector2(208.0,168.0)],
 	["u", 0],["b", 1, Vector2(432.0,104.0)],["b", 1, Vector2(144.0,200.0)],["u", 1],
 	["u", 3],["u", 5],["b", 0, Vector2(496.0,136.0)],["u", 2],
-	["b", 2, Vector2(432.0,232.0)],["u", 6]]
+	["b", 2, Vector2(336.0,200.0)],["u", 6]]
 
 var g
 
@@ -34,14 +34,25 @@ func layout():
 	# The oak stands exactly in the middle of the field, between the two ways.
 	var middle=Vector2(T.GIANT.position)*32+Vector2(0,24)+Vector2(T.GIANT.size)*16
 	assert(middle==Vector2(320,152))
-	for key in T.giant_cells():
-		assert(not b.road.has(key) and not b.cells.has(B.center(key)))
+	for key in T.island_cells():
+		assert(not b.road.has(key))
 		assert(key.y>T.UPPER_WAY[0].y and key.y<T.LOWER_WAY[0].y)
+		# Only the trunk takes cells: towers stand under the crown beside the
+		# upper way and below the trunk beside the lower one.
+		assert(b.cells.has(B.center(key))!=(key in T.giant_cells()))
+		if key.y==T.ISLAND.position.y:assert(b.road.has(key+Vector2.UP))
+		if key.y==T.ISLAND.end.y-1:assert(b.road.has(key+Vector2.DOWN))
+	# Stones on the edges, and no cells below the lower way.
+	for key in T.STONES:
+		assert(key.y==1 or key.y==7)
+		assert(not b.road.has(key) and not b.cells.has(B.center(key)))
+	for x in range(T.LOWER_WAY[0].x,T.LOWER_WAY[1].x+1):
+		assert(not b.cells.has(B.center(Vector2(x,7))))
 	# The whole field is in play: towers from column 1 to 18 and row 1 to 7.
 	for p in b.cells:
 		var key=(p-Vector2(16,40))/32
 		assert(key.x>=1 and key.x<=18 and key.y>=1 and key.y<=7)
-	assert(b.cells.size()==51)
+	assert(b.cells.size()==52)
 	assert(T.route(T.UPPER_WAY)[0]==T.PORTAL and T.route(T.UPPER_WAY)[-1]==T.BASE)
 
 func waves():

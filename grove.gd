@@ -57,7 +57,7 @@ func key_of(p):
 
 func occupied(level,p):
 	var key=key_of(p)
-	return level.road.has(key) or key in Map.giant_cells() or key in Map.STUMPS or near_giant(p)
+	return level.road.has(key) or key in Map.island_cells() or key in Map.STUMPS or near_giant(p)
 
 func near_giant(p):
 	return absf(p.x-TRUNK_X)<62 and p.y>TRUNK_TOP-6 and p.y<TRUNK_FOOT+12
@@ -80,6 +80,7 @@ func build(g,level):
 	ferns(g,level)
 	for key in Map.STUMPS:stump(g,Battle.center(key))
 	mushrooms(g,level)
+	for key in Map.STONES:stones(g,Battle.center(key))
 	trunk(g)
 	edges(g)
 	meadow.tree(g,Map.BASE)
@@ -298,6 +299,31 @@ func stump(g,p):
 	g.box(p.x+3,p.y+1,3,2,Color("4f8f44"))
 	mushroom(g,p+Vector2(9,6),false)
 
+# Two mossy boulders that fill a cell, so nothing can be built there.
+func stones(g,p):
+	g.oval(p+Vector2(2,11),16,4,Color("0b140e"))
+	g.oval(p+Vector2(-3,1),12,11,Color("141a17"))
+	g.oval(p+Vector2(8,7),8,6,Color("141a17"))
+	g.oval(p+Vector2(-3,1),11,10,Color("56625a"))
+	g.oval(p+Vector2(-5,-1),9,8,Color("7d8a7c"))
+	g.oval(p+Vector2(-7,-4),5,4,Color("a3b09e"))
+	g.box(p.x-9,p.y-6,3,1,Color("cfd8c2"))
+	g.box(p.x-10,p.y-5,1,2,Color("cfd8c2"))
+	g.box(p.x+1,p.y-1,4,1,Color("3a4540"))
+	g.box(p.x+4,p.y,1,4,Color("3a4540"))
+	g.box(p.x-6,p.y+4,1,4,Color("3a4540"))
+	g.box(p.x+2,p.y+7,6,1,Color("3a4540"))
+	g.oval(p+Vector2(8,7),7,5,Color("56625a"))
+	g.oval(p+Vector2(7,5),5,3,Color("7d8a7c"))
+	g.box(p.x+4,p.y+3,3,1,Color("a3b09e"))
+	g.oval(p+Vector2(-2,-8),8,2,Color("3f7a3c"))
+	g.oval(p+Vector2(-4,-9),5,1,Color("72b04e"))
+	g.box(p.x+3,p.y-7,2,4,Color("3f7a3c"))
+	g.box(p.x-11,p.y-5,2,3,Color("3f7a3c"))
+	g.box(p.x+8,p.y+2,3,1,Color("4f8f44"))
+	g.box(p.x-13,p.y+7,4,2,Color("2f6e3a"))
+	fern(g,p+Vector2(14,12),5)
+
 func mushroom(g,p,glow):
 	var cap=Color("63e0e8") if glow else Color("c8453e")
 	var shade=Color("2a8fae") if glow else Color("7a2430")
@@ -458,15 +484,22 @@ func make_crown(g):
 				if Vector2(x-r+0.5,y-r+0.5).length()<=r:mask.fill_rect(Rect2i(x*2,y*2,2,2),Color.WHITE)
 		masks.append(mask)
 
-# Leaves over the enemies, thinned around every enemy under them.
+# Leaves over the enemies and towers, thinned around every one under them.
+# While a tower is being placed or one is selected, the whole crown thins so
+# the cells, the range and the towers under it show.
 func canopy(g):
 	var size=crown.get_size()
 	var bounds=Rect2i(Vector2i.ZERO,size)
+	if g.choice>=0 or g.selected!=null:
+		g.frame.blend_rect(veils[0],bounds,crown_at)
+		return
 	var spots=[]
-	for u in g.b.units:
-		var p=u.get("draw_at",u.p)-Vector2(0,g.sprite_h(u)*0.5)
+	var reach=RADII[0]*2
+	var bodies=[]
+	for u in g.b.units:bodies.append(u.get("draw_at",u.p)-Vector2(0,g.sprite_h(u)*0.5))
+	for t in g.b.towers:bodies.append(t.p-Vector2(0,10))
+	for p in bodies:
 		var at=Vector2i((p*2).round())-crown_at
-		var reach=RADII[0]*2
 		if Rect2i(at-Vector2i(reach,reach),Vector2i(reach*2,reach*2)).intersects(bounds):spots.append(at)
 	if spots.is_empty():
 		g.frame.blend_rect(crown,bounds,crown_at)
