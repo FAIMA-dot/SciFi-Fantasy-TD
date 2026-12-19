@@ -62,7 +62,7 @@ func panels():
 		assert("close" in list and not g.b.can_upgrade(g.selected),str(list))
 		for extra in ["mode","sell","aim"]:assert(not extra in list,str(list))
 		if shots!="":g.frame.save_png(shots.path_join("lesson_%s.png"%("city" if sci else "forest")))
-	assert(g.level_two(0)==["БАЛЛИСТА: УРОН 64 КАЖДЫЕ 0,87 С.","ДАЛЬНОСТЬ 104. СИЛЬНА ПРОТИВ МЕХА."])
+	assert(g.level_two(0)==["БАЛЛИСТА: УРОН 64 КАЖДЫЕ 0.87 С.","ДАЛЬНОСТЬ 104. СИЛЬНА ПРОТИВ МЕХА."])
 	assert(g.level_two(1)==["СТАТУЯ ГРОЗЫ: УРОН 12 ПО 4 ЦЕЛЯМ.","ЗАМЕДЛЕНИЕ 60% НА 1 С. РАДИУС 90."])
 	assert(g.level_two(2)==["ГОЛЕМ 2: ОБЛОМКИ ЛЕЖАТ 1 С,","ПОТОМ ВЗРЫВ +10 ВСЕМ В РАДИУСЕ 43."])
 	for k in 3:for line in g.level_two(k):assert(line.length()*6<=236,line)

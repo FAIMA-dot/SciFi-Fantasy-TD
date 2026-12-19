@@ -5,7 +5,8 @@ var groups=[1,1,4,4,2,1,2,1,1,1,3,3,3,3,3,4,1,1,1,1,4,4,4,4,4,3,3,3,3,4,4,2,2]
 var gains=[0.65,0.73,0.55,0.39,0.52,0.45,0.74,0.78,0.88,0.27,0.11,0.07,0.25,0.16,0.39,0.26,0.58,0.44,0.51,0.57,
 	0.26,0.34,0.17,0.105,0.22,0.22,0.25,0.56,0.27,0.29,0.16,0.52,0.70]
 var limits=[5,4,2,2,3,4,2,3,3,6,4,4,2,1,3,2,3,9,3,3,2,2,2,2,2,2,2,2,3,1,2,3,2]
-const PREFS="user://first_rift03.cfg"
+const Saves=preload("res://saves.gd")
+const PREFS_FILE="first_rift03.cfg"
 const MUSIC_MENU=preload("res://sounds/menu.wav")
 const MUSIC_FIELD=preload("res://sounds/field.wav")
 const MUSIC_CITY=preload("res://sounds/neon.wav")
@@ -32,8 +33,8 @@ var in_battle=false
 var fighting=false
 
 func _ready():
-	var settings=ConfigFile.new()
-	if settings.load(PREFS)==OK:
+	var settings=Saves.read_config(Saves.path(PREFS_FILE))
+	if settings.has_section("mix"):
 		for i in level.size():
 			level[i]=clampi(settings.get_value("mix",str(i),level[i]),0,10)
 	for k in groups.size():
@@ -132,7 +133,7 @@ func adjust(group,step):
 	var settings=ConfigFile.new()
 	for i in level.size():
 		settings.set_value("mix",str(i),level[i])
-	settings.save(PREFS)
+	Saves.write_config(Saves.path(PREFS_FILE),settings)
 	refresh()
 
 func gain_db(value):

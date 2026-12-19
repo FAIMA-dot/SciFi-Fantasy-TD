@@ -300,7 +300,7 @@ func editor_bottom(t):
 
 func waves_panel():
 	var sci=draft.sci
-	var names=["ЛУЧНИЦЫ","РЫЦАРИ","ГОЛЕМЫ","МОНАХИ"] if sci else ["ПЕХОТА","ПАУКИ","МЕХИ","ЭКЗОСОЛДАТЫ"]
+	var names=["ЛУЧНИЦЫ","РЫЦАРИ","ГОЛЕМЫ","МОНАХИ"] if sci else ["ПЕХОТА","ПАУКИ","МЕХА","ЭКЗОСОЛДАТЫ"]
 	var n=names.size()
 	var rows=draft.waves.size()
 	var w=112+92*n

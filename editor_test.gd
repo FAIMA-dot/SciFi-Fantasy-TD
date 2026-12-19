@@ -413,7 +413,9 @@ func editor_round(g,sci):
 func run():
 	var args=OS.get_cmdline_user_args()
 	if args.size()>0:shots=args[0]
-	MapStore.folder="user://test_maps"
+	# Runs of `godot -s` keep their files in user://tests (saves.gd).
+	assert(MapStore.dir()=="user://tests/maps")
+	MapStore.folder="user://tests/test_maps"
 	for file in (DirAccess.get_files_at(MapStore.folder) if DirAccess.dir_exists_absolute(MapStore.folder) else []):
 		DirAccess.remove_absolute(MapStore.folder.path_join(file))
 	route_checks()

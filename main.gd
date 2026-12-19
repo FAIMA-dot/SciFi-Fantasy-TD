@@ -9,12 +9,18 @@ var rails=[]
 var panel_time=0.0
 var hover_anchor=null
 var portal_notice=-1
-const STARS_PATH="user://campaign.cfg"
+const Saves=preload("res://saves.gd")
+const STARS_FILE="campaign.cfg"
+# True while a record is shown but not yet on disk; written again on the way
+# to the menu and on exit until the write succeeds.
+var stars_unsaved=false
+
+func stars_path():
+	return Saves.path(STARS_FILE)
 
 # Best rating per chapter. Sections are factions, keys are chapter ids.
 func load_stars():
-	var cfg=ConfigFile.new()
-	if cfg.load(STARS_PATH)!=OK:return
+	var cfg=Saves.read_config(stars_path())
 	for sci in [false,true]:
 		for chapter in CHAPTERS[sci]:
 			stars[chapter.KEY]=clampi(int(cfg.get_value(story_section(sci),chapter.KEY,0)),0,3)
@@ -22,10 +28,20 @@ func load_stars():
 func save_stars():
 	if b.rating()<=stars.get(b.KEY,0):return
 	stars[b.KEY]=b.rating()
-	var cfg=ConfigFile.new()
-	if FileAccess.file_exists(STARS_PATH):cfg.load(STARS_PATH)
-	cfg.set_value(story_section(city),b.KEY,stars[b.KEY])
-	if cfg.save(STARS_PATH)!=OK:push_warning("Could not save campaign stars")
+	stars_unsaved=true
+	flush_records()
+
+# Writes every unsaved record. A record on disk is never lowered.
+func flush_records():
+	MapStore.flush()
+	if not stars_unsaved:return
+	var cfg=Saves.read_config(stars_path())
+	for sci in [false,true]:
+		for chapter in CHAPTERS[sci]:
+			var best=maxi(stars.get(chapter.KEY,0),int(cfg.get_value(story_section(sci),chapter.KEY,0)))
+			if best>0:cfg.set_value(story_section(sci),chapter.KEY,best)
+	if Saves.write_config(stars_path(),cfg):stars_unsaved=false
+	else:push_warning("Could not save campaign stars, will retry")
 
 func story_section(sci):
 	return "scifi" if sci else "fantasy"
@@ -55,10 +71,11 @@ func open_briefing(index):
 # Until 0.7.0 the save folder name carried the version, e.g. "Sci-Fi vs. Fantasy TD 0.7.0".
 # Copy the newest old record and volume once, so they survive the move to a fixed folder.
 func migrate_saves():
+	if Saves.testing():return
 	var home=OS.get_user_data_dir()
 	var parent=home.get_base_dir()
 	var prefix=home.get_file()+" "
-	for file in [STARS_PATH.get_file(),mixer.PREFS.get_file()]:
+	for file in [STARS_FILE,mixer.PREFS_FILE]:
 		var target=home.path_join(file)
 		if FileAccess.file_exists(target):continue
 		var source=""
@@ -91,6 +108,7 @@ func _ready():
 func _notification(what):
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and not closing and is_inside_tree():
 		if editing and unsaved:MapStore.save(draft)
+		flush_records()
 		closing=true
 		set_process(false)
 		set_process_input(false)
@@ -112,6 +130,7 @@ func enter_mode(id):
 		"options": action("mute")
 		"exit": notification(NOTIFICATION_WM_CLOSE_REQUEST)
 		"home":
+			flush_records()
 			briefing=false
 			choosing=false
 			chapters_open=false
@@ -652,7 +671,7 @@ func mentor():
 	elif b.ready_wave():
 		lines=["ОБОРОНА ГОТОВА.","ПОРА НАЧАТЬ ВОЛНУ.","ЗАЩИТИ ДРЕВО!"]
 	else:
-		lines=["ВПЕРЕДИ МЕХ! УЛУЧШИ","ОБЕИХ ЛУЧНИЦ ИЛИ ЛУЧНИЦУ","И СТАТУЮ МАГА."] if b.gold>=300 else ["ЕЩЁ ОДНО УЛУЧШЕНИЕ!","ВЫБЕРИ ЛУЧНИЦУ ИЛИ МАГА","С ЗОЛОТОЙ РАМКОЙ."]
+		lines=["ВПЕРЕДИ МЕХА! УЛУЧШИ","ОБЕИХ ЛУЧНИЦ ИЛИ ЛУЧНИЦУ","И СТАТУЮ МАГА."] if b.gold>=300 else ["ЕЩЁ ОДНО УЛУЧШЕНИЕ!","ВЫБЕРИ ЛУЧНИЦУ ИЛИ МАГА","С ЗОЛОТОЙ РАМКОЙ."]
 	for i in 3:
 		text(84,308+15*i,lines[i])
 
@@ -664,7 +683,7 @@ func selection_panel():
 		text(63,292,"ГОЛЕМ %d / 2×1 / %.1f С"%[lv+1,Battle.DELAY[k][lv]],GOLD)
 		text(63,307,"УРОН %d×%d / ПЕХОТА %d×%d"%[Battle.RAIN_HITS,Battle.POWER[k][lv],Battle.RAIN_HITS,Battle.STONE_VS_INFANTRY])
 		text(63,322,"ДАЛЬН. %d / РАДИУС %d"%[Battle.RANGES[k][lv],Battle.BLAST])
-		text(63,337,"ЗАДЕРЖКА 0,2 С" if lv==0 else "ВЗРЫВ +%d ЧЕРЕЗ 1 С"%Battle.SHARD_DAMAGE,ICE)
+		text(63,337,"ЗАДЕРЖКА 0.2 С" if lv==0 else "ВЗРЫВ +%d ЧЕРЕЗ 1 С"%Battle.SHARD_DAMAGE,ICE)
 		tower_controls()
 		return
 	stamp(art[1+k+2*lv],Vector2(28,320))
@@ -680,7 +699,7 @@ func level_two(k):
 	var p=Battle.POWER[k][1]
 	var r=Battle.RANGES[k][1]
 	match k:
-		0:return ["БАЛЛИСТА: УРОН %d КАЖДЫЕ %s С."%[p,("%.2f"%Battle.DELAY[k][1]).replace(".",",")],"ДАЛЬНОСТЬ %d. СИЛЬНА ПРОТИВ МЕХА."%r]
+		0:return ["БАЛЛИСТА: УРОН %d КАЖДЫЕ %.2f С."%[p,Battle.DELAY[k][1]],"ДАЛЬНОСТЬ %d. СИЛЬНА ПРОТИВ МЕХА."%r]
 		1:return ["СТАТУЯ ГРОЗЫ: УРОН %d ПО 4 ЦЕЛЯМ."%p,"ЗАМЕДЛЕНИЕ 60%% НА 1 С. РАДИУС %d."%r]
 	return ["ГОЛЕМ 2: ОБЛОМКИ ЛЕЖАТ %d С,"%Battle.SHARD_TIME,"ПОТОМ ВЗРЫВ +%d ВСЕМ В РАДИУСЕ %d."%[Battle.SHARD_DAMAGE,Battle.BLAST]]
 

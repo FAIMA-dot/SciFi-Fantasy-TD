@@ -6,8 +6,15 @@ extends RefCounted
 # join again: every way from the portal to the base is a route, and the enemies
 # take the routes in turn. Decor grows along the road by a fixed rhythm from the
 # map's seed. Enemy stats are never changed by a map: difficulty comes from the
-# number and kind of enemies. One JSON file per map in `folder`.
-static var folder="user://maps"
+# number and kind of enemies. One JSON file per map in `folder` (maps/ in the
+# save folder of saves.gd unless set).
+const Saves=preload("res://saves.gd")
+static var folder=""
+# Records that could not be written yet; flush() retries them.
+static var pending=[]
+
+static func dir():
+	return folder if folder!="" else Saves.path("maps")
 const FIRST_COL=1
 const LAST_COL=18
 const TOP_ROW=1
@@ -361,45 +368,50 @@ static func from_data(data):
 	return map
 
 static func path_of(id):
-	return folder.path_join(id+".json")
+	return dir().path_join(id+".json")
 
 static func save(map,touch=true):
-	DirAccess.make_dir_recursive_absolute(folder)
+	DirAccess.make_dir_recursive_absolute(dir())
 	if map.id=="":
 		var stamp=int(Time.get_unix_time_from_system()*1000)
 		while FileAccess.file_exists(path_of("map_%d"%stamp)):stamp+=1
 		map.id="map_%d"%stamp
 	if touch:map.saved=Time.get_unix_time_from_system()
-	var file=FileAccess.open(path_of(map.id),FileAccess.WRITE)
-	if file==null:
+	if not Saves.write(path_of(map.id),JSON.stringify(to_data(map),"\t")):
 		push_warning("Could not save map "+map.id)
 		return false
-	file.store_string(JSON.stringify(to_data(map),"\t"))
 	return true
 
 static func load_map(id):
-	if not FileAccess.file_exists(path_of(id)):return null
-	var text=FileAccess.get_file_as_string(path_of(id))
+	var text=Saves.read(path_of(id),func(t):return JSON.parse_string(t) is Dictionary)
+	if text=="":return null
 	return from_data(JSON.parse_string(text))
 
 # Every readable map, the most recently saved first.
 static func list():
 	var maps=[]
-	if not DirAccess.dir_exists_absolute(folder):return maps
-	for file in DirAccess.get_files_at(folder):
-		if not file.ends_with(".json"):continue
-		var map=load_map(file.get_basename())
+	if not DirAccess.dir_exists_absolute(dir()):return maps
+	var ids={}
+	for file in DirAccess.get_files_at(dir()):
+		# A map whose .json was lost in a failed write is read from its .bak.
+		if file.ends_with(".json") or file.ends_with(".json.bak"):ids[file.get_slice(".json",0)]=true
+	for id in ids:
+		var map=load_map(id)
 		if map!=null:maps.append(map)
 	maps.sort_custom(func(a,z):return a.saved>z.saved)
 	return maps
 
 static func remove(id):
-	if FileAccess.file_exists(path_of(id)):DirAccess.remove_absolute(path_of(id))
+	Saves.remove(path_of(id))
 
 # Keep the best rating the player reached on this map.
 static func record(map,rating):
 	var stored=load_map(map.id)
 	if stored==null or rating<=stored.best:return
 	stored.best=rating
-	save(stored,false)
 	map.best=rating
+	if not save(stored,false):pending.append(stored)
+
+static func flush():
+	for stored in pending.duplicate():
+		if save(stored,false):pending.erase(stored)
