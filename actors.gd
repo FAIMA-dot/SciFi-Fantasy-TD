@@ -114,6 +114,7 @@ func enemy(u,age=-1.0):
 		stamp(img,p-Vector2(0,15*w/72.0))
 	else:
 		frame.blit_rect_mask(sprite,sprite,region,anchor)
+	if not dead and u.cloud>0:frost(p,sprite_h(u))
 	if k==2 and not dead and since>=0.1 and since<0.5:
 		var progress=(since-0.1)/0.4
 		for i in 8:
@@ -133,6 +134,17 @@ func enemy(u,age=-1.0):
 				dot(splinter,([ICE,STEEL,GOLD] if k==3 else [GOLD,STEEL,ORANGE])[i%3],2+i%2)
 			if k>0 and dt<0.16:
 				oval(p-Vector2(0,7),int(dt*48)+2,int(dt*32)+2,ICE if k==3 else GOLD)
+
+# A slowed enemy wears three turning ice sparks over its body. They are drawn
+# with the unit, so every slowed enemy shows them, even in a crowd where
+# there is no room for the cloud over its health bar.
+func frost(p,h):
+	for i in 3:
+		var a=clock*3.0+i*TAU/3.0
+		var q=(p+Vector2(cos(a)*7,-h*0.55+sin(a)*3)).round()
+		bar(q,3,1,ICE)
+		bar(q,1,3,ICE)
+		dot(q,WHITE)
 
 # Drawn body size. Units of the forest map have no size of their own.
 # (A default in get() is evaluated even when the key exists.)

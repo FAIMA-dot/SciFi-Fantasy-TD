@@ -52,7 +52,7 @@ func check():
 	assert(b.gold==260 and b.phase=="prep")
 	click(right)
 	snap("golem")
-	click(Vector2(403,337))
+	click(Vector2(404,299))
 	click(Vector2(353,310))
 	var mage=B.center(Vector2(10,4))
 	click(mage)

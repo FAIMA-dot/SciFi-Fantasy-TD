@@ -665,7 +665,6 @@ func selection_panel():
 		text(63,307,"УРОН %d×%d / ПЕХОТА %d×%d"%[Battle.RAIN_HITS,Battle.POWER[k][lv],Battle.RAIN_HITS,Battle.STONE_VS_INFANTRY])
 		text(63,322,"ДАЛЬН. %d / РАДИУС %d"%[Battle.RANGES[k][lv],Battle.BLAST])
 		text(63,337,"ЗАДЕРЖКА 0,2 С" if lv==0 else "ВЗРЫВ +%d ЧЕРЕЗ 1 С"%Battle.SHARD_DAMAGE,ICE)
-		button(208,288,137,29,"УЛУЧШИТЬ  %d"%Battle.UPGRADE[k] if lv==0 else "МАКСИМУМ","up",b.can_upgrade(selected),true)
 		tower_controls()
 		return
 	stamp(art[1+k+2*lv],Vector2(28,320))
@@ -673,14 +672,32 @@ func selection_panel():
 	text(57,311,"УРОН %d / %.2f С"%[Battle.POWER[k][lv],Battle.DELAY[k][lv]])
 	text(57,326,"РАДИУС %d"%Battle.RANGES[k][lv])
 	text(57,341,"ОДНА ЦЕЛЬ" if k==0 else "%d ЦЕЛИ / -%d%% НА 1 С"%[3+lv,40+20*lv],ICE)
-	button(208,288,137,29,"УЛУЧШИТЬ  %d"%Battle.UPGRADE[k] if lv==0 else "МАКСИМУМ","up",b.can_upgrade(selected),true)
 	tower_controls()
 
+# The lesson shows the same panel as the Sci-Fi lesson: upgrade, close and
+# what the second level gives. Free play adds aim, priority and sale.
+func level_two(k):
+	var p=Battle.POWER[k][1]
+	var r=Battle.RANGES[k][1]
+	match k:
+		0:return ["БАЛЛИСТА: УРОН %d КАЖДЫЕ %s С."%[p,("%.2f"%Battle.DELAY[k][1]).replace(".",",")],"ДАЛЬНОСТЬ %d. СИЛЬНА ПРОТИВ МЕХА."%r]
+		1:return ["СТАТУЯ ГРОЗЫ: УРОН %d ПО 4 ЦЕЛЯМ."%p,"ЗАМЕДЛЕНИЕ 60%% НА 1 С. РАДИУС %d."%r]
+	return ["ГОЛЕМ 2: ОБЛОМКИ ЛЕЖАТ %d С,"%Battle.SHARD_TIME,"ПОТОМ ВЗРЫВ +%d ВСЕМ В РАДИУСЕ %d."%[Battle.SHARD_DAMAGE,Battle.BLAST]]
+
 func tower_controls():
-	button(208,323,137,29,"ЦЕЛЬ / "+Battle.TARGETS[selected.mode],"mode",not b.tutorial)
-	button(350,288,100,29,"ПРОДАТЬ +%d"%b.refund(selected),"sell",not b.tutorial)
-	if b.tutorial:button(350,323,100,29,"ЗАКРЫТЬ","close")
-	else:aim_controls()
+	var k=selected.k
+	var label="УЛУЧШИТЬ  %d"%Battle.UPGRADE[k] if selected.lv==0 else "МАКСИМУМ"
+	if not b.tutorial:
+		button(208,288,137,29,label,"up",b.can_upgrade(selected),true)
+		button(208,323,137,29,"ЦЕЛЬ / "+Battle.TARGETS[selected.mode],"mode")
+		button(350,288,100,29,"ПРОДАТЬ +%d"%b.refund(selected),"sell")
+		aim_controls()
+		return
+	button(212,287,140,25,label,"up",b.can_upgrade(selected),true)
+	button(357,287,94,25,"ЗАКРЫТЬ","close")
+	text(214,320,"УРОВЕНЬ 2",accent())
+	var tips=level_two(k)
+	for i in 2:text(214,333+12*i,tips[i],DIM)
 
 func overlay():
 	modal(178,80,284,211,accent())

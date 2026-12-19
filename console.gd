@@ -77,9 +77,8 @@ func status_bar():
 	flag(Vector2(327,12))
 	var total=b.wave_plan().size()
 	text(338,8,"ВОЛНА %d/%d"%[b.wave+1,total])
-	for j in total:
-		var x=398+6*j if b.campaign else 401+j*10
-		bar(Vector2(x,12),4 if b.campaign else 6,6,accent() if j<=b.wave else EDGE)
+	var pips=wave_pips(total)
+	for j in total:bar(Vector2(pips[0][j],12),pips[1],6,accent() if j<=b.wave else EDGE)
 	button(435,2,51,19,"ТИХО" if muted else "ЗВУК","mute")
 	button(490,2,32,19,"×%d"%speed,"speed")
 	var waiting=lesson_waiting()
@@ -180,6 +179,13 @@ func wave_tile():
 			box(465,346,roundi(163.0*(1-float(pending_count)/total)),3,accent())
 		else:
 			text(547,337,"БОЙ ОКОНЧЕН" if finished else "ПОДГОТОВКА БЕЗ ТАЙМЕРА",GOLD,true)
+
+# Centres and width of the wave marks after "ВОЛНА 8/8": three waves keep wide
+# marks, more waves share the room up to the tile's edge (x 431).
+static func wave_pips(total):
+	if total<=3:return [range(total).map(func(j):return 401+10*j),6]
+	var step=minf(6.0,30.0/total)
+	return [range(total).map(func(j):return 398+step*j),clampi(int(step)-2,2,4)]
 
 func modal(x,y,w,h,edge):
 	buttons.clear()
