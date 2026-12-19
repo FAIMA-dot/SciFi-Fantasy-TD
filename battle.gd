@@ -148,7 +148,7 @@ func wave_plan():
 func health_for(_index):
 	return HP
 
-func _init(lesson=true,route=CLEARING,blocked_cells=ROCKS,more_routes=[],columns=Vector2i(2,17)):
+func _init(lesson=true,route=CLEARING,blocked_cells=ROCKS,more_routes=[],columns=Vector2i(2,17),rows=Vector2i(1,6)):
 	tutorial = lesson
 	# Integer routes drive pathfinding, terrain and placement.
 	for points in [route]+more_routes:
@@ -165,7 +165,7 @@ func _init(lesson=true,route=CLEARING,blocked_cells=ROCKS,more_routes=[],columns
 		lengths.append(curve.get_baked_length())
 	path=paths[0]
 	for x in range(columns.x,columns.y+1):
-		for y in range(1,7):
+		for y in range(rows.x,rows.y+1):
 			var key=Vector2(x,y)
 			var p=center(key)
 			if key in road or key in blocked_cells:
@@ -313,8 +313,9 @@ func start():
 	pending.clear()
 	var queue=wave_queue()
 	queue.sort()
+	# An entry may name its route as a fourth value; otherwise squads take turns.
 	for i in queue.size():
-		pending.append([queue[i][1],queue[i+1][0]-queue[i][0] if i+1<queue.size() else 0.0,queue[i][2]])
+		pending.append([queue[i][1],queue[i+1][0]-queue[i][0] if i+1<queue.size() else 0.0,queue[i][2]]+queue[i].slice(3))
 	wave_started.emit()
 
 func wave_queue():
@@ -543,7 +544,7 @@ func tick(dt):
 		sound.emit(ARRIVAL[item[0]],48,0.0)
 		var hp=health_for(wave)[item[0]]
 		var member=item[2] if item.size()>2 else 0
-		units.append({"r":pick_route(item[0],member),"member":member,"born":elapsed,"flash":0.0,"hit":0,"cloud":0.0,"dir":Vector2.RIGHT,"p":path.sample_baked(0),"s":0.0,"k":item[0],"hp":hp,"max_hp":hp,"slow":[0.0,0.0]})
+		units.append({"r":item[3] if item.size()>3 else pick_route(item[0],member),"member":member,"born":elapsed,"flash":0.0,"hit":0,"cloud":0.0,"dir":Vector2.RIGHT,"p":path.sample_baked(0),"s":0.0,"k":item[0],"hp":hp,"max_hp":hp,"slow":[0.0,0.0]})
 	for u in units.duplicate():
 		var factor=0.4 if u.slow[1]>0 else (0.6 if u.slow[0]>0 else 1.0)
 		if u.k==EXO:factor=1.0-(1.0-factor)*EXO_GRIP

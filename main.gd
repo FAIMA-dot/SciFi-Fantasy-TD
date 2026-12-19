@@ -60,11 +60,13 @@ func open_briefing(index):
 	briefing=true
 	brief_focus=1
 	chapter_focus=index
+	var chapter=CHAPTERS[story_sci][index]
 	if story_sci:
 		var keep=b
-		b=Viaduct.new()
+		b=chapter.new()
 		viaduct_thumbnail()
 		b=keep
+	elif chapter==Thicket:grove.build(self,Thicket.new())
 	else:river.build(self,Crossing.new())
 
 
@@ -144,6 +146,7 @@ func enter_mode(id):
 			settings_open=false
 			paused=false
 			tactical=false
+			hint=null
 			slider=-1
 			menu=true
 			mixer.waiting.clear()
@@ -163,9 +166,9 @@ func reset(lesson,sci=false,story=false,map=null):
 	mixer.scene_audio(true,city)
 	settings_open=false
 	if map!=null:b=CustomCity.new(map) if city else CustomBattle.new(map)
-	elif story:b=Viaduct.new() if city else Crossing.new()
+	elif story:b=CHAPTERS[city][chapter_focus].new()
 	else:b=City.new(lesson) if city else Battle.new(lesson)
-	if story and not city:river.build(self,b)
+	if story and not city:(grove if b is Thicket else river).build(self,b)
 	# A map from the editor gets its ground drawn anew for every battle.
 	if map!=null:
 		if city:city_maps.erase("custom")
@@ -177,6 +180,7 @@ func reset(lesson,sci=false,story=false,map=null):
 	b.wave_started.connect(begin_charge)
 	paused=false
 	tactical=false
+	hint=null
 	speed=1
 	finish_delay=0
 	scouting=-1
@@ -210,7 +214,7 @@ func _process(delta):
 	if menu:
 		front.advance(self,delta)
 		if closing: return
-	elif not paused and not tactical and scouting<0 and not lesson_waiting():
+	elif not paused and not tactical and hint==null and scouting<0 and not lesson_waiting():
 		clock+=delta*speed
 		acc+=minf(delta,0.2)*speed
 		while acc>=Battle.STEP:
@@ -222,6 +226,12 @@ func _process(delta):
 			var before=b.phase
 			b.tick(Battle.STEP)
 			if lesson_waiting():
+				reveal_builds()
+				clear_selection()
+				acc=0.0
+				break
+			if b.has_method("hint_due") and b.hint_due():
+				hint=b.HINT
 				reveal_builds()
 				clear_selection()
 				acc=0.0
@@ -240,7 +250,7 @@ func _process(delta):
 			acc-=Battle.STEP
 			if before!=b.phase and b.phase!="fight":
 				clear_selection()
-	mixer.fight_music(not menu and not paused and not tactical and b.phase=="fight")
+	mixer.fight_music(not menu and not paused and not tactical and hint==null and b.phase=="fight")
 	var monks=[] if menu or paused or not city else b.units.filter(func(u):return u.k==City.MONK)
 	mixer.monk_aura(not monks.is_empty(),monks.reduce(func(s,u):return s+u.p.x,0.0)/maxi(1,monks.size()))
 	render()
@@ -335,11 +345,11 @@ func _input(e):
 					clear_selection()
 				else:
 					action("pause")
-			KEY_SPACE: action("pause" if paused else "tactical")
+			KEY_SPACE: action("pause" if paused else ("hint_ok" if hint!=null else "tactical"))
 			KEY_1: action("a")
 			KEY_2: action("m")
 			KEY_3: action("g")
-			KEY_ENTER: action("go")
+			KEY_ENTER: action("hint_ok" if hint!=null and not paused else "go")
 			KEY_U: action("up")
 			KEY_T: action("aim")
 	if e is InputEventMouseButton and e.pressed:
@@ -362,7 +372,7 @@ func click(pos):
 		if btn[0].has_point(pos):
 			action(btn[1])
 			return
-	if menu or paused or scouting>=0 or b.phase in ["won","lost"] or pos.y<24 or pos.y>=280:
+	if menu or paused or hint!=null or scouting>=0 or b.phase in ["won","lost"] or pos.y<24 or pos.y>=280:
 		return
 	if aiming:
 		var foe=enemy_at(pos)
@@ -392,7 +402,7 @@ func action(id):
 			buttons.clear()
 		elif id.begins_with("wave") and int(id.substr(4)) in range(b.wave_plan().size()):scouting=int(id.substr(4))
 		return
-	if id=="scout" and not menu and not paused and b.phase in ["prep","fight"]:
+	if id=="scout" and not menu and not paused and hint==null and b.phase in ["prep","fight"]:
 		scouting=mini(b.wave_plan().size()-1,b.wave+int(b.phase=="fight"))
 		aiming=false
 		buttons.clear()
@@ -483,6 +493,12 @@ func action(id):
 		aiming=false
 		return
 	if paused:
+		return
+	if hint!=null:
+		if id=="hint_ok":
+			hint=null
+			tactical=true
+			play(21)
 		return
 	match id:
 		"tactical":
@@ -591,6 +607,9 @@ func render():
 		charge(t)
 	badges()
 	aim_marks()
+	if hint!=null:
+		for u in b.hint_units:
+			if b.units.any(func(o):return is_same(o,u)):reticle(u,GOLD)
 	draw_loot()
 	buttons.clear()
 	hud()
@@ -618,6 +637,9 @@ func reach(p,r,good):
 
 func hud():
 	status_bar()
+	if hint!=null:
+		hint_panel()
+		return
 	if selected!=null:
 		if city:city_select()
 		else:selection_panel()

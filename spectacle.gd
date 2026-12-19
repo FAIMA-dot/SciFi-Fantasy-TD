@@ -360,24 +360,29 @@ func canopy_at():
 	return CANOPY.position+Vector2i((base_offset()*2).round())
 
 func season_cache():
+	if in_grove():return grove.seasons
 	if b.campaign:return river_seasons
 	return custom_seasons if b.get("map")!=null else seasons
 
 func make_seasons():
 	var source=river.floor_map if b.campaign else (custom_floor if b.get("map")!=null else floor_art)
 	var base=source.get_region(Rect2i(canopy_at(),CANOPY.size))
-	for n in range(1,5):
-		var img=base.duplicate()
-		for y in img.get_height():
-			for x in img.get_width():
-				var c=base.get_pixel(x,y)
-				var tone=n*0.24
-				if c.r>0.42 and c.r>c.g*1.15 and c.b>c.g and c.b>0.35 and y<96:
-					var dull=Color("5e3042").lerp(Color("d89949"),c.g)
-					img.set_pixel(x,y,c.lerp(dull,tone))
-				elif c.b>0.7 and c.g>0.6 and c.r<0.4 and x>60 and x<100 and y>75:
-					img.set_pixel(x,y,c.lerp(Color("94505c"),tone))
-		season_cache().append(img)
+	for n in range(1,5):season_cache().append(wither(base,n))
+
+# The Tree's crown at damage tier n: its blossom fades towards autumn colours.
+# The deep forest withers its Tree before the light of the forest falls on it.
+func wither(base,n):
+	var img=base.duplicate()
+	for y in img.get_height():
+		for x in img.get_width():
+			var c=base.get_pixel(x,y)
+			var tone=n*0.24
+			if c.r>0.42 and c.r>c.g*1.15 and c.b>c.g and c.b>0.35 and y<96:
+				var dull=Color("5e3042").lerp(Color("d89949"),c.g)
+				img.set_pixel(x,y,c.lerp(dull,tone))
+			elif c.b>0.7 and c.g>0.6 and c.r<0.4 and x>60 and x<100 and y>75:
+				img.set_pixel(x,y,c.lerp(Color("94505c"),tone))
+	return img
 
 func damage_scene():
 	if b.lives>=10:return

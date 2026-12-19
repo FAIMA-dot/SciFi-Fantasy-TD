@@ -5,7 +5,9 @@ extends SceneTree
 #   godot --headless -s chapter_probe_test.gd -- crossing 1 25
 #   godot --headless -s chapter_probe_test.gd -- viaduct 1 25
 # Arguments: chapter script name, seed, number of games, and optionally
-# "aim": the bot then points its towers at monks like an attentive player.
+# "aim": the bot then points its towers at monks like an attentive player,
+# or "smart" on a Fantasy chapter: archers aim at exo-soldiers and statues
+# at spiders, as a player who read the deep forest hint would.
 # Games with three stars print their plan in the format of viaduct_test.gd PLAN.
 const STEP=1.0/60
 # Lives lost in each wave, summed over all games.
@@ -36,7 +38,7 @@ func sites(b):
 # Pick a step: build (40% turret/archer, 30% second, 30% third type) or,
 # with three towers or more, upgrade a random tower in 40% of cases.
 # A step waits until it is affordable. A wave starts once the step is not.
-func play(b,rng,aim=false):
+func play(b,rng,aim=""):
 	var where=sites(b)
 	var plan=[]
 	var intent=null
@@ -73,7 +75,8 @@ func play(b,rng,aim=false):
 		else:
 			intent=null
 		if b.phase=="prep":b.start()
-		if aim:point_at_monks(b)
+		if aim=="aim":point_at_monks(b)
+		elif aim=="smart":point_by_kind(b)
 		b.tick(STEP)
 		wave_losses[before[0]]+=before[1]-b.lives
 	return plan
@@ -90,12 +93,23 @@ func point_at_monks(b):
 				t.focus=m
 				break
 
+# Archers and ballistas aim at the exo-soldier furthest along in range,
+# statues at the spider furthest along. Golems keep their own priority.
+func point_by_kind(b):
+	for t in b.towers:
+		if t.has("focus") or t.k==2:continue
+		var want=b.EXO if t.k==0 else 1
+		var best=null
+		for u in b.units:
+			if u.k==want and t.p.distance_to(u.p)<=b.RANGES[t.k][t.lv] and (best==null or b.progress(u)>b.progress(best)):best=u
+		if best!=null:t.focus=best
+
 func _initialize():
 	var args=OS.get_cmdline_user_args()
 	var chapter=args[0]
 	var seed0=int(args[1])
 	var count=int(args[2])
-	var aim=args.size()>3 and args[3]=="aim"
+	var aim=args[3] if args.size()>3 else ""
 	var stars=[0,0,0,0]
 	var lives=0
 	var lost_at=[]
@@ -109,5 +123,5 @@ func _initialize():
 		if b.phase=="lost":lost_at.append(b.wave+1)
 		if b.rating()==3:print("THREE STARS seed ",seed0*1000+i," plan ",plan)
 	print("WAVE LOSSES ",wave_losses.map(func(n):return snappedf(float(n)/count,0.01)))
-	print("RESULT ",chapter," aim" if aim else ""," stars 0-3 ",stars," average lives ",float(lives)/count," lost at waves ",lost_at)
+	print("RESULT ",chapter," ",aim," stars 0-3 ",stars," average lives ",float(lives)/count," lost at waves ",lost_at)
 	quit()

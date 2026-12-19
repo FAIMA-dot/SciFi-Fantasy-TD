@@ -170,6 +170,7 @@ func draw_march():
 		var w=ceili(sprite_w(u)*scale_factor)
 		var h=ceili(sprite_h(u)*scale_factor)
 		actor_rects.append(Rect2i(p.x-w,p.y-h,w*2,h+3))
+	canopy()
 	for u in sorted:
 		if b.elapsed-u.get("born",-1.0)>0.14:
 			health_meter(u)

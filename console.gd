@@ -2,7 +2,7 @@ extends "res://spectacle.gd"
 var scouting=-1
 var briefing=false
 # Chapters of each campaign in play order: false is Fantasy, true is Sci-Fi.
-const CHAPTERS={false:[Crossing],true:[Viaduct]}
+const CHAPTERS={false:[Crossing,Thicket],true:[Viaduct]}
 var stars={}
 var chapter_mouse=Vector2(-99,-99)
 var brief_focus=1
@@ -10,6 +10,9 @@ var result_page=0
 var card_art=[]
 var finish_delay=0.0
 var veil
+# A chapter's one-time hint while it is shown: the game stands still and the
+# bottom panel explains a mechanic. It closes into the tactical pause.
+var hint=null
 const PLATE=Color("1b2b48")
 const EDGE=Color("486482")
 const SHADE=Color("090f23")
@@ -94,6 +97,9 @@ func status_bar():
 	elif waiting:
 		tile(220,26,200,18,PLATE,GOLD)
 		text(320,32,"УРОК  /  ВРЕМЯ ОСТАНОВЛЕНО",GOLD,true)
+	elif hint!=null:
+		tile(206,26,228,18,PLATE,GOLD)
+		text(320,32,"ПОДСКАЗКА  /  ВРЕМЯ ОСТАНОВЛЕНО",GOLD,true)
 	elif b.wave==1 and b.phase=="prep":
 		tile(231,26,178,18,PLATE,currency_color())
 		coin(Vector2(244,35))
@@ -391,8 +397,9 @@ func chapter_panel():
 	text(393,31,"РЕКОРД",DIM)
 	for i in 3:medal(450+28*i,34,i<best)
 	trim(118,55,404,164,EDGE)
-	frame.blit_rect(viaduct_thumb if story_sci else river.thumbnail,Rect2i(0,0,800,320),Vector2i(240,114))
-	var marker=Vector2(495,141)
+	frame.blit_rect(viaduct_thumb if story_sci else (grove.thumbnail if chapter==Thicket else river.thumbnail),Rect2i(0,0,800,320),Vector2i(240,114))
+	# The marker rings the base: the Tree stands lower on the deep forest map.
+	var marker=Vector2(495,181) if chapter==Thicket else Vector2(495,141)
 	var radius=roundi(10+sin(front.clock*2.2)*2)
 	ring(marker,radius,GOLD)
 	glint(marker,WHITE,3)
@@ -402,6 +409,12 @@ func chapter_panel():
 		text(192,244,"ЛУЧНИЦЫ ВЫШЛИ К ГРУЗОВЫМ ПУТЯМ. К РЕАКТОРУ")
 		text(192,256,"ВЕДЁТ ЛИШЬ ОДИН ВИАДУК. УДЕРЖИ ЕГО.")
 		text(192,273,"ЗАЩИТИ РЕАКТОР ОТ ПЯТИ ВОЛН ПРОТИВНИКА.",AQUA)
+	elif chapter==Thicket:
+		stamp(art[0],Vector2(151,261))
+		text(192,228,Thicket.BRIEF[0],GOLD)
+		text(192,244,Thicket.BRIEF[1])
+		text(192,256,Thicket.BRIEF[2])
+		text(192,273,Thicket.BRIEF[3],MINT)
 	else:
 		stamp(art[0],Vector2(151,261))
 		text(192,228,"ЭЙРА   /   5 ВОЛН",GOLD)
@@ -410,6 +423,17 @@ func chapter_panel():
 		text(192,273,"ЗАЩИТИ ДРЕВО ОТ ПЯТИ ВОЛН ПРОТИВНИКА.",MINT)
 	button(120,302,120,31,"<  НАЗАД","return",true,brief_focus==0)
 	button(249,302,271,31,"НАЧАТЬ МИССИЮ  >" if not best else "СЫГРАТЬ ЕЩЁ РАЗ  >","crossing",true,brief_focus==1)
+
+# A chapter's one-time hint over the whole bottom panel: the mentor, what
+# happened and what to do about it, and the button that closes it.
+func hint_panel():
+	tile(3,284,634,72,PLATE,GOLD)
+	if city:stamp(vega_image,Vector2(40,roundi(321+sin(clock*2))))
+	else:stamp(art[0],Vector2(40,320+roundi(sin(clock*2))))
+	text(84,290,hint.title,AQUA if city else GOLD)
+	for j in hint.lines.size():text(84,305+12*j,hint.lines[j])
+	button(512,318,118,30,"ПОНЯТНО  >","hint_ok",true,true)
+	text(571,303,"ПРОБЕЛ",DIM,true)
 
 func campaign_tips():
 	var lines=b.NOTES[b.wave]
@@ -424,7 +448,7 @@ func campaign_tips():
 		stamp(art[0],Vector2(40,320+roundi(sin(clock*2))))
 		text(84,291,"ЭЙРА  /  "+b.TITLE,GOLD)
 		if b.phase=="won":
-			lines=["МОСТ ВЫСТОЯЛ!","ДРЕВО СНОВА СВЕТИТСЯ.","ОБА БЕРЕГА В БЕЗОПАСНОСТИ."]
+			lines=b.get("WON") if b.get("WON")!=null else ["МОСТ ВЫСТОЯЛ!","ДРЕВО СНОВА СВЕТИТСЯ.","ОБА БЕРЕГА В БЕЗОПАСНОСТИ."]
 		elif b.phase=="lost":
 			lines=["ОНИ ПРОРВАЛИСЬ К ДРЕВУ.","СМЕНИ ПОЗИЦИИ И ПОПРОБУЙ","ЕЩЁ РАЗ."]
 	for j in 3:text(84,308+15*j,lines[j])

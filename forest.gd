@@ -3,7 +3,9 @@ const Battle=preload("res://battle.gd")
 var b
 const Crossing=preload("res://crossing.gd")
 const Viaduct=preload("res://viaduct.gd")
+const Thicket=preload("res://thicket.gd")
 var river=preload("res://river.gd").new()
+var grove=preload("res://grove.gd").new()
 var floor_art
 var glows=[]
 var gate_opening=0.0
@@ -21,6 +23,7 @@ var heart:
 func editor_cells():
 	if stage!=null:return stage
 	if b.get("map")!=null:return [b.map.portal,b.map.base]
+	if b.get("portal_cell")!=null:return [b.portal_cell,b.base_cell]
 	return [null,null]
 
 func portal_offset():
@@ -55,9 +58,18 @@ func make_forest():
 				im.set_pixel(x,y,c)
 		im.resize(120,120,Image.INTERPOLATE_NEAREST)
 		glows.append(im)
+# In the deep forest the portal and the Tree shine as dimly as the light there.
+func in_grove():
+	return b!=null and b is Thicket
+
 func glow(p,idx):
-	frame.blend_rect(glows[idx],Rect2i(0,0,120,120),Vector2i(p*2)-Vector2i(60,60))
+	frame.blend_rect((grove.dim_glows(glows) if in_grove() else glows)[idx],Rect2i(0,0,120,120),Vector2i(p*2)-Vector2i(60,60))
 func forest():
+	if in_grove():
+		grove.draw(self)
+		gate()
+		heart_light()
+		return
 	if b.campaign:
 		river.draw(self)
 		gate()
@@ -108,4 +120,9 @@ func gate_index():
 func gate():
 	var i=gate_index()
 	var at=(portal_offset()*2).round()
-	frame.blend_rect(gates,Rect2i((i%12)*160,(i/12)*160,160,160),Vector2i(int(at.x),228+int(at.y)))
+	frame.blend_rect(grove.dim_gates(gates) if in_grove() else gates,Rect2i((i%12)*160,(i/12)*160,160,160),Vector2i(int(at.x),228+int(at.y)))
+
+# Foliage drawn over the walking enemies, after their bodies and before their
+# health meters. Only the deep forest has it.
+func canopy():
+	if in_grove():grove.canopy(self)

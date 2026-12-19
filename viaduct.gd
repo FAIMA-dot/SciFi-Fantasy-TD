@@ -30,6 +30,13 @@ const NOTES=[
 	["МОНАХ ЗАЩИЩАЕТ ОТРЯД АУРОЙ.","ВЫБЕРИ БАШНЮ, НАЖМИ ПРИЦЕЛ","И УКАЖИ НА МОНАХА."],
 	["ГОЛЕМОВ ВЕДУТ МОНАХИ.","СНАЧАЛА СНИМИ МОНАХА,","ПОТОМ ДОБЕЙ ГОЛЕМА."],
 	["ПОСЛЕДНИЙ РУБЕЖ. ЧЕТЫРЕ","ГОЛЕМА, ЧЕТЫРЕ МОНАХА.","ДЕРЖИ ПРИЦЕЛ НА МОНАХАХ."]]
+# The game stops once, when the first monk has stepped out of the portal, and
+# Vega explains the aim order. Only this chapter stops for it.
+const HINT={"title":"ВЕГА  /  НА ПОЛЕ МОНАХ","lines":[
+	"МОНАХ ЗАЩИЩАЕТ ОТРЯД: ВСЕ РЯДОМ С НИМ ПОЛУЧАЮТ ВДВОЕ МЕНЬШЕ УРОНА.",
+	"САМОГО МОНАХА АУРА НЕ БЕРЕЖЁТ. СНИМИ ЕГО ПЕРВЫМ.",
+	"ВЫБЕРИ ТУРЕЛЬ ИЛИ БУНКЕР, НАЖМИ ПРИЦЕЛ И ЩЁЛКНИ ПО МОНАХУ:",
+	"БАШНЯ БУДЕТ БИТЬ ЕГО, ПОКА ОН В РАДИУСЕ. ТЕСЛА БЬЁТ ВСЕХ СРАЗУ."]}
 const START=175
 const SUPPLY=110
 const PAYOUT=[10,20,50,20]
@@ -47,6 +54,18 @@ func _init():
 	gold=START
 	reinforcement=SUPPLY
 	rewards=PAYOUT
+
+var hint_shown=false
+var hint_units=[]
+
+func hint_due():
+	if hint_shown:return false
+	for u in units:
+		if u.k==MONK and elapsed-u.born>=0.6:
+			hint_shown=true
+			hint_units=[u]
+			return true
+	return false
 
 func wave_schedule():
 	var counts=FORCES[wave]
